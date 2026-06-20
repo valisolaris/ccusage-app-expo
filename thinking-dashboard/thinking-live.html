@@ -400,6 +400,41 @@ const BLOCKS = [
     title:"結論:B版PROJECT_PLANを5フェーズで確定",
     body:`採用＝『現存資産を土台に、Phase0(中継サーバ完成・検証)→P1(Expo雛形＋日次MVP)→P2(月次/切替/グラフ)→P3(Web開発フロー＋docs)→将来(Tailscale等)』。各フェーズに検証を内蔵し、偽完了を構造的に防ぐ。<code>PROJECT_PLAN.md</code> をA版からB版へ全面改訂し、乖離した <code>STATUS.md</code> を実態(実装着手前)へ是正する。次アクション=ドキュメント書き直し→現物確認→コミット可否をユーザーに確認。`,
   },
+  {divider:true, tag:"Run 8", q:"実装を再開: 現物確認の結果から Phase 0(中継サーバ完成・install・検証)の進め方を決める"},
+  {
+    n:43, model:"opus", phase:"decompose",
+    title:"『続きから』が何を指すかを現物で確定する",
+    body:`セッションは <code>/clear</code> 済みで文脈が消えている。まず『続き』の起点を<b>推測でなく現物</b>で確定した。<code>PROJECT_PLAN.md</code>/<code>STATUS.md</code> は B構成で確定・<b>実装着手前</b>。ディスク確認の結果: <code>server/</code> 基本版4ファイルは在るが <code>node_modules</code> は<b>無し(未install)</b>、<code>index.js</code> は信頼性要素が未投入、<code>app/</code> は孤立した <code>UsageChart.tsx</code> のみ、<code>server/.env</code> はユーザーが作成済み。よって『続き』＝<b>Phase 0(中継サーバの完成・install・検証)への着手</b>と確定。`,
+  },
+  {
+    n:44, model:"sonnet", phase:"hypothesis",
+    title:"Phase 0 を install→信頼性パッチ→検証の3手で進める",
+    body:`Phase 0 の完了条件は3つに割れる: ①<code>npm install</code> して <code>node_modules</code> と <code>ccusage</code> bin の<b>実在を確認</b> ②<code>index.js</code> に計画記載の信頼性要素(timingSafeEqual・<code>API_TOKEN</code> 未設定なら localhost のみ bind・<code>since</code>/<code>until</code> の8桁数字検証・エラーHTTPステータス分離・60秒キャッシュ・CORSオプトイン)を投入 ③起動して <code>/health</code>・誤token・実データJSON を検証。<code>.env</code> 設定だけはユーザー作業として分離する。`,
+  },
+  {
+    n:45, model:"opus", phase:"branch",
+    title:"install だけで検証するか、信頼性版にしてから検証するか",
+    body:`順序の分岐。今の素の <code>index.js</code> のまま動作確認を先にするか、計画の信頼性要素を入れてから一度に検証するか。`,
+    branch:[
+      {chosen:true,  label:"A. 信頼性版にしてから検証", note:"採用。Phase 0 が要求する完成版へ一度で寄せる。timingSafeEqual・フェイルセーフ bind・入力検証・エラー分離を入れた状態を検証すれば後戻りが無い。素の版を検証しても結局書き換えるので二度手間。"},
+      {chosen:false, label:"B. まず素の版で疎通だけ確認", note:"却下。早く緑は見えるが検証対象が最終形でなく、信頼性パッチ後に再検証が要る。Phase 0 の完了条件(誤token 401 等)も素の版では満たせない。"},
+    ],
+  },
+  {
+    n:46, model:"sonnet", phase:"evaluate",
+    title:"着手前に落とし穴を先回りで潰す",
+    body:`①<code>.env</code> は<b>私が読まない/触らない</b>(ユーザー領域)。<code>API_TOKEN</code> 設定はユーザーに依頼 ②<code>npm install</code> 後は <code>node_modules</code> の<b>実在を必ず確認</b>(偽完了の再発防止) ③Windows では <code>ccusage</code> が <code>.cmd</code> として解決されるため <code>execa(..., preferLocal:true)</code> を維持 ④未コミットの <code>server/.env.example</code>/<code>README.md</code> 変更があるので clobber しないよう先に diff 確認 ⑤<code>fetchedAt</code>/キャッシュの整合。`,
+  },
+  {
+    n:47, model:"haiku", phase:"verify",
+    title:"検証方針(Phase 0 の完了条件)",
+    body:`①<code>node_modules</code> と <code>node_modules/.bin/ccusage</code> の実在 ②サーバ起動 → <code>GET /health</code> が <b>200</b> ③<code>API_TOKEN</code> 設定時に<b>誤token で 401</b>・正token で 200 ④<code>GET /api/usage?source=claude&period=daily</code> が<b>実データ JSON</b> ⑤未設定時は localhost のみ bind(LAN無認証公開を防ぐ)。app 側の <code>tsc</code>/<code>expo export</code> は Phase 1 の検証なので Phase 0 では対象外。`,
+  },
+  {
+    n:48, model:"opus", phase:"conclude",
+    title:"結論: Phase 0 に着手、install→信頼性版index.js→検証の順で進める",
+    body:`『続き』＝<b>Phase 0</b> と確定。手順＝『<code>server/</code> で <code>npm install</code>(<code>node_modules</code> 実在を確認)→ <code>index.js</code> を計画の信頼性版へ書き換え → 起動して <code>/health</code>・誤token・実データJSON を検証』。<code>.env</code>/<code>API_TOKEN</code> はユーザー作業として分離。各ステップ後に <code>ls</code>/<code>git status</code>/<code>grep</code> で現物確認し、偽完了を構造的に防ぐ。検証が緑になってから次(Phase 1: Expo雛形)へ。`,
+  },
   // CARDS_END
 ];
 
