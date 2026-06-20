@@ -259,6 +259,41 @@ const BLOCKS = [
     title:"結論:details/summary で Run 折りたたみ",
     body:`採用＝『divider ごとに <code>&lt;details class="run"&gt;</code> でグループ化し、ヘッダー <code>&lt;summary&gt;</code> に Run番号＋クエリ名(1行省略＋<code>title</code> 全文)＋枚数＋シェブロン。最新ランだけ <code>open</code>、古い Run は畳む。クリック/キーボードで開閉』。JS 依存ゼロでアクセシブル、単体HTML方針も維持。これ以降アーカイブが伸びても、既定で最新だけ開き、過去は見たい時にクリックで展開できる。`,
   },
+  {divider:true, tag:"Run 4", q:"新規プロジェクトでもダッシュボードを使えるよう、ワンコマンドのひな形導入を用意する"},
+  {
+    n:19, model:"opus", phase:"decompose",
+    title:"新規プロジェクトでの挙動を分解する",
+    body:`まず事実確認: フックは『作成役』ではなく <code>test -f thinking-dashboard/thinking-live.html</code> の<b>ガード</b>で、ファイルが在る cwd でだけ追記指示を注入する。新規プロジェクトには無いので<b>自動では作られない</b>(無出力＋exit0)。要件は『新規プロジェクトに最小手数でダッシュボードを置く』。論点は ①全プロジェクト自動生成はクラッタ(他人のリポにも作る)→opt-in が要る ②持ち込むテンプレは ccusage 固有の思考を含まない<b>汎用</b>であるべき。`,
+  },
+  {
+    n:20, model:"sonnet", phase:"hypothesis",
+    title:"テンプレ＋ワンコマンドの cp で導入",
+    body:`<code>~/.claude/templates/thinking-dashboard/</code> に<b>空アーカイブの汎用テンプレ3点</b>を置き、<code>~/.claude/scripts/new-thinking-dashboard.sh</code> が <code>$(pwd)/thinking-dashboard/</code> へ <code>cp</code> する。新規生成のロジックはスクリプト側だけに持たせ、<b>既存のフックはそのまま自動追記</b>を担う(フックは触らない)。導入後は普通にプロンプトを送れば Run が積まれていく。`,
+  },
+  {
+    n:21, model:"opus", phase:"branch",
+    title:"導入トリガーを選ぶ",
+    body:`新規プロジェクトでどう作るかが分岐点。自動化の度合いとクラッタ(汚染)のトレードオフ。`,
+    branch:[
+      {chosen:false, label:"A. フックが全プロジェクトで自動生成", note:"ゼロ手数だが、開いた全リポ(他人のリポ・一時作業ディレクトリ含む)に thinking-dashboard/ が勝手に作られる。望まない場所を汚す副作用が大きい。"},
+      {chosen:true,  label:"B. ワンコマンドの opt-in 導入", note:"採用。使いたいプロジェクトでだけ1回スクリプトを叩く。無関係なリポは汚さず、フックのガード設計(在る所だけ追記)と一貫する。"},
+    ],
+  },
+  {
+    n:22, model:"sonnet", phase:"evaluate",
+    title:"テンプレ化の落とし穴を潰す",
+    body:`現行3点を複製し汎用化: <code>thinking-live</code> はアーカイブを空＋汎用タイトル、<code>thinking-flow</code> は <code>STAGES</code> をプレースホルダ、<code>index</code> はタイトルと <code>localStorage</code> キーを汎用化。<b>最大の罠</b>＝アーカイブ空化の正規表現がカード本文中の文字列 <code>// CARDS_END</code>(例: 過去カードの説明文)に誤マッチし、テンプレを破壊した。→ 行頭2スペースの<b>センチネル行限定</b>の正規表現に修正して解消。スクリプトは二重実行時に既存を上書きせず中止。`,
+  },
+  {
+    n:23, model:"haiku", phase:"verify",
+    title:"検証方針(ひな形導入)",
+    body:`①テンプレ3点の JS 構文OK＋<code>ccusage</code> 残存なし ②一時ディレクトリを新規プロジェクトに見立て、スクリプト実行→3点生成→アーカイブが空(<code>cards=0 / dividers=0</code>)→新規プロジェクトでフックのガードが<b>発火</b>→二重実行は<b>中止</b>(既存保護)、を確認。本セッションで全項目 PASS。`,
+  },
+  {
+    n:24, model:"opus", phase:"conclude",
+    title:"結論:ワンコマンド opt-in でひな形導入",
+    body:`採用＝『<code>~/.claude/templates/thinking-dashboard/</code>(空アーカイブの汎用テンプレ) ＋ <code>~/.claude/scripts/new-thinking-dashboard.sh</code>』。新規プロジェクトのルートで <code>bash ~/.claude/scripts/new-thinking-dashboard.sh</code> を<b>1回</b>叩けば 3点が配置され、以後は既存フックが自動追記。全プロジェクト自動生成は<b>意図的に不採用</b>(opt-in でクラッタ回避)。フックは作成役ではなく『在る所だけ追記』という設計が一貫する。`,
+  },
   // CARDS_END
 ];
 
