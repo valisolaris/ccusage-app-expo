@@ -435,6 +435,41 @@ const BLOCKS = [
     title:"結論: Phase 0 に着手、install→信頼性版index.js→検証の順で進める",
     body:`『続き』＝<b>Phase 0</b> と確定。手順＝『<code>server/</code> で <code>npm install</code>(<code>node_modules</code> 実在を確認)→ <code>index.js</code> を計画の信頼性版へ書き換え → 起動して <code>/health</code>・誤token・実データJSON を検証』。<code>.env</code>/<code>API_TOKEN</code> はユーザー作業として分離。各ステップ後に <code>ls</code>/<code>git status</code>/<code>grep</code> で現物確認し、偽完了を構造的に防ぐ。検証が緑になってから次(Phase 1: Expo雛形)へ。`,
   },
+  {divider:true, tag:"Run 9", q:"Codex第三者レビューの指摘を評価し、修正する/見送るを仕分けて Phase 0 を仕上げる"},
+  {
+    n:49, model:"opus", phase:"decompose",
+    title:"レビュー結果を「直す/見送る」に仕分ける",
+    body:`Codex(read-only)が <code>index.js</code> をレビュー。<b>High なし</b>・Med 2件・Low 7件。全部直すと過剰、放置だと意味が無い。要件は『重大度×コスト×今フェーズでの必要性』で<b>修正/見送り</b>を線引きすること。Med＝①キャッシュ無制限(期限切れ未掃除でメモリ増)②同一キー並列で <code>ccusage</code> 多重起動。Low＝Bearer大小文字・timingSafeEqual長さ分岐・preferLocalのcwd基準・detail露出・/health公開・日付実在検証・extractJsonの脆さ。`,
+  },
+  {
+    n:50, model:"sonnet", phase:"hypothesis",
+    title:"Med2件＋安価なLowだけ直す",
+    body:`仮説＝<b>Med 2件は必ず直す</b>(LAN内とはいえ認証ユーザが有効風の日付を多投すればメモリ膨張＝実害、重い <code>ccusage</code> の多重起動は無駄)。Lowは<b>コストが小さく堅さが増すものだけ</b>採る: Bearer の case-insensitive 化、timingSafeEqual を SHA-256 ダイジェスト比較化(長さリーク排除)、execa の <code>cwd</code> を server ルート固定(起動場所に依らずローカル ccusage 解決)。残りは設計意図 or 低リスクで見送り。`,
+  },
+  {
+    n:51, model:"opus", phase:"branch",
+    title:"ccusage 多重起動の抑え方を選ぶ",
+    body:`同一キーの同時リクエストをどう1回に集約するかの分岐。`,
+    branch:[
+      {chosen:true,  label:"A. in-flight Promise で合流", note:"採用。進行中の実行を Map に持ち、同一キーの後続は同じ Promise を await。実装が小さく、成功時のみキャッシュへ。重い ccusage を確実に1回に畳める。"},
+      {chosen:false, label:"B. 全体の同時実行数を制限(セマフォ)", note:"却下気味。スループット全体は守れるが同一キーの重複自体は防げず複雑。今回の主目的(同一クエリの多重起動回避)には A が直球。"},
+    ],
+  },
+  {
+    n:52, model:"sonnet", phase:"evaluate",
+    title:"見送り組の根拠を明示",
+    body:`見送り＝<b>意図的 or 低リスク</b>: <code>/health</code> 無認証はヘルスチェックに必要で時刻のみ露出(意図)/ <code>since&lt;=until</code>・実在日検証は ccusage 側が処理するので二重化しない / エラー <code>detail</code> の stderr 露出は<b>認証済み＋LAN限定</b>で低リスク(将来 dev 限定化を別途検討)/ <code>extractJson</code> の脆さは現状の ccusage 出力で問題なく許容。キャッシュは期限切れ掃除＋<b>上限64件</b>で無制限化を断つ。`,
+  },
+  {
+    n:53, model:"haiku", phase:"verify",
+    title:"検証方針(回帰＋新挙動の実証)",
+    body:`①<code>node --check</code> 構文OK ②回帰スイート7件(health / 未token401 / 誤token401 / 正token200 / <b>小文字bearer200</b> / 不正period400 / 不正since400)③<b>coalescing 実証</b>＝未キャッシュ weekly に同時2発→<code>fetchedAt</code> 一致で同一runに合流を確認 ④3発目 <code>cached=true</code> ⑤<b>cwd固定</b>＝repoルートから起動しても ccusage 解決で200。本セッションで全項目 PASS。`,
+  },
+  {
+    n:54, model:"opus", phase:"conclude",
+    title:"結論: Med2件＋安価Low3件を適用し Phase 0 を確定",
+    body:`採用＝『キャッシュに期限切れ掃除＋上限、in-flight合流で多重起動回避、Bearer case-insensitive、SHA-256比較、execa cwd固定』。見送り組は理由を残して別途検討。回帰・coalescing・cwd固定すべて PASS。<b>High指摘ゼロ</b>のレビューを反映して Phase 0 を仕上げ、修正コミットを作成。次は Phase 1(Expo雛形)。`,
+  },
   // CARDS_END
 ];
 
