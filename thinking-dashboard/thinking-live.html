@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ライブ思考ダッシュボード — ccusage</title>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#0f1622; --bg-soft:#111827; --line:#1f2a3a;
+    --ink:#e6edf6; --ink-dim:#93a4bd; --ink-faint:#5b6b85;
+    --opus:#a78bfa; --sonnet:#38bdf8; --haiku:#fbbf24;
+    --mono:"SFMono-Regular",ui-monospace,"Cascadia Code","Consolas",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Yu Gothic UI","Hiragino Kaku Gothic ProN","Meiryo",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(1100px 640px at 82% -8%, rgba(167,139,250,.08), transparent 60%),
+      radial-gradient(900px 600px at -8% 108%, rgba(56,189,248,.07), transparent 55%),
+      var(--bg);
+    color:var(--ink); font-family:var(--sans); line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 20px 90px}
+
+  /* header */
+  .top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+  h1{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+  h1 .ac{background:linear-gradient(90deg,var(--haiku),var(--sonnet),var(--opus));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .query{margin:8px 0 0;color:var(--ink-dim);font-size:13.5px}
+  .query b{color:var(--ink)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    font-family:var(--sans);font-size:13px;font-weight:600;padding:8px 13px;border-radius:10px;cursor:pointer;transition:.16s}
+  .btn:hover{border-color:#314056;transform:translateY(-1px)}
+  .btn.primary{border-color:transparent;color:#04121b;font-weight:800;background:linear-gradient(90deg,#39c4f2,#9b8cf5)}
+
+  .meta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:16px 2px 10px;font-size:12.5px;color:var(--ink-dim)}
+  .legend{display:flex;gap:13px;flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+  #status .st{font-weight:800;font-size:12.5px}
+  #status .run{color:var(--sonnet)}
+  #status .done{color:#34d399}
+  #count{font-family:var(--mono);font-size:12px;color:var(--ink-faint)}
+
+  .rail-bar{height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 2px 6px}
+  .rail-bar > b{display:block;height:100%;width:0;border-radius:99px;transition:width .6s cubic-bezier(.2,.7,.2,1);
+    background:linear-gradient(90deg,var(--haiku),var(--sonnet),var(--opus))}
+  .note{margin:4px 2px 22px;color:var(--ink-faint);font-size:11.5px}
+
+  /* timeline */
+  .timeline{display:flex;flex-direction:column;gap:0}
+  .card{position:relative;display:grid;grid-template-columns:30px 1fr;gap:14px;
+    --mc:#888;transition:opacity .45s ease, transform .45s ease}
+  .card.pre{opacity:0;transform:translateY(14px)}
+  .rail{position:relative;display:flex;justify-content:center}
+  .rail::before{content:"";position:absolute;top:0;bottom:-2px;width:2px;background:var(--line)}
+  .card:last-child .rail::before{background:linear-gradient(180deg,var(--line),transparent)}
+  .dot{position:relative;z-index:1;width:14px;height:14px;border-radius:50%;margin-top:20px;
+    background:var(--mc);box-shadow:0 0 0 4px color-mix(in srgb,var(--mc) 22%,transparent)}
+  .cbody{background:linear-gradient(180deg,var(--panel),#0c131e);border:1px solid var(--line);
+    border-left:3px solid var(--mc);border-radius:14px;padding:14px 16px;margin:8px 0}
+  .card:last-child .cbody{animation:pop .9s ease}
+  @keyframes pop{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--mc) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+
+  .chead{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-bottom:6px}
+  .step{font-family:var(--mono);font-size:11px;color:var(--ink-faint);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-dim)}
+  .mbadge{margin-left:auto;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:6px;
+    color:var(--mc);background:color-mix(in srgb,var(--mc) 13%,transparent);
+    border:1px solid color-mix(in srgb,var(--mc) 40%,transparent);padding:3px 9px;border-radius:99px}
+  .mbadge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mc)}
+  .status{font-size:11px;font-weight:700}
+  .status.done{color:#34d399}
+  .cbody h3{margin:2px 0 5px;font-size:15.5px;font-weight:800}
+  .cbody p{margin:0;color:var(--ink-dim);font-size:13.5px}
+  .cbody code{font-family:var(--mono);background:var(--bg-soft);color:var(--ink);padding:1px 5px;border-radius:5px;font-size:12px}
+
+  .branch{display:grid;gap:8px;margin-top:11px}
+  .opt{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:7px;align-items:baseline;background:var(--bg-soft)}
+  .opt.rejected{opacity:.55}
+  .opt.chosen{border-color:color-mix(in srgb,#34d399 55%,var(--line));background:color-mix(in srgb,#34d399 8%,var(--bg-soft))}
+  .otag{font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:99px}
+  .opt.chosen .otag{color:#04121b;background:#34d399}
+  .opt.rejected .otag{color:var(--ink-faint);background:var(--line)}
+  .olabel{font-weight:700;color:var(--ink)}
+  .opt em{font-style:normal;color:var(--ink-dim);flex:1 1 100%;font-size:12px}
+
+  /* run separator (archive) */
+  .runsep{display:flex;align-items:center;gap:12px;margin:30px 0 4px}
+  .runsep:first-child{margin-top:4px}
+  .runsep .ln{flex:0 0 30px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--haiku),var(--sonnet),var(--opus))}
+  .runsep .lab{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px}
+  .runsep .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+  .runsep .q{font-weight:800;font-size:14.5px;background:linear-gradient(90deg,var(--haiku),var(--sonnet),var(--opus));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  footer{margin-top:30px;text-align:center;color:var(--ink-faint);font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1><span class="ac">ライブ思考</span>ダッシュボード</h1>
+      <p class="query">アーカイブ: 解いたクエリの思考を順次蓄積（最新が下）。各ランは区切りで分割。</p>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="play">▷ 思考を再生</button>
+      <button class="btn" id="reset">↺ リセット</button>
+    </div>
+  </div>
+
+  <div class="meta">
+    <span id="status"><span class="st run">◍ 解析中…</span></span>
+    <span id="count">— クエリ / — カード</span>
+    <span class="legend">
+      <span><i style="background:var(--opus)"></i>Opus 4.8</span>
+      <span><i style="background:var(--sonnet)"></i>Sonnet 4.6</span>
+      <span><i style="background:var(--haiku)"></i>Haiku 4.5</span>
+    </span>
+  </div>
+  <div class="rail-bar"><b id="fill"></b></div>
+  <p class="note">ライブ実行者はこのセッション（Opus 4.8）。各バッジは適材適所ルーティングでの担当モデルを示す（実際に委譲した場合はそのモデル）。</p>
+
+  <div class="timeline" id="timeline"></div>
+
+  <footer>新しいカードは保存のたびに末尾へ追記され、最新カードが発光します。<span id="fcount"></span></footer>
+</div>
+
+<script>
+const MODELS = {
+  opus:   {label:"Opus 4.8",   color:"#a78bfa"},
+  sonnet: {label:"Sonnet 4.6", color:"#38bdf8"},
+  haiku:  {label:"Haiku 4.5",  color:"#fbbf24"},
+};
+const PHASES = {
+  decompose:"問題分解", hypothesis:"仮説・設計案", branch:"分岐評価",
+  evaluate:"評価", verify:"検証方針", conclude:"結論",
+};
+const EXPECTED_STEPS = 6;
+
+const BLOCKS = [
+  // CARDS_START
+  {divider:true, tag:"Run 1", q:"思考ダッシュボードを“全クエリ自動・セッション跨ぎ”で動かす仕組みをどう実装するか"},
+  {
+    n:1, model:"opus", phase:"decompose",
+    title:"要件を3つの制約に分解する",
+    body:`狙いは『これから解く全クエリの思考を、<code>/clear</code> や新セッションをまたいで自動でライブ思考タブに残す』。制約は ①セッション跨ぎ＝会話やメモでは保持できず <code>settings.json</code> 設定が要る ②自動トリガー＝私はターン外で動けないので発火源が要る ③生CoT不可＝フックは私の生の思考(raw CoT)を読めない、の3点に割れる。`,
+  },
+  {
+    n:2, model:"sonnet", phase:"hypothesis",
+    title:"UserPromptSubmit フックで指示を注入する",
+    body:`毎プロンプト送信時に <code>UserPromptSubmit</code> フックが <code>additionalContext</code> を注入し『このクエリの思考を thinking-live.html に 分解→仮説→評価→結論 で追記せよ』と私に指示する＝トリガーの自動化。実際のカード執筆はその指示を受けて私が <code>Edit</code> で行う。フックは引き金、書き手は私、という二段構成にする。`,
+  },
+  {
+    n:3, model:"opus", phase:"branch",
+    title:"フックの置き場所と発火条件を選ぶ",
+    body:`グローバル設定に置くと全プロジェクトで発火する。ダッシュボードが無い場所での誤注入をどう防ぐかが分岐点。`,
+    branch:[
+      {chosen:false, label:"A. プロジェクト設定に限定", note:"誤発火は無いが、起動時に設定ファイルが無いとウォッチャーが拾わず、新規作成では再読込まで効かない。横展開もしづらい。"},
+      {chosen:true,  label:"B. グローバル + test -f thinking-live.html ガード", note:"採用。起動時から在る ~/.claude/settings.json に追記。ダッシュボードがある cwd でだけ注入し、無ければ無出力＋exit 0。全プロジェクトで自動的に効き、不要な所では黙る。"},
+    ],
+  },
+  {
+    n:4, model:"sonnet", phase:"evaluate",
+    title:"注入内容と更新方式を詰める",
+    body:`注入は単一行 JSON の <code>hookSpecificOutput.additionalContext</code>(bash 単一引用符で囲み、本文に <code>"</code> や <code>'</code> を入れず壊れない形)。各クエリは A方式＝<code>// CARDS_START</code>〜<code>// CARDS_END</code> をクリアし、ヘッダーのクエリ名と <code>EXPECTED_STEPS</code> を更新してから 1カードずつ追記(最新クエリのみ表示)。『挨拶・短い確認・雑談では何もしない』と明記し、些末な追記を防ぐ。`,
+  },
+  {
+    n:5, model:"haiku", phase:"verify",
+    title:"検証方針(フックの健全性)",
+    body:`①ダッシュボードのある cwd で保存済みコマンドを実行し正しい JSON が出るか ②ファイルの無い所で無出力かつ <code>exit 0</code> か ③<code>jq -e</code> で <code>settings.json</code> のフック定義が壊れていないか の3点を確認。本セッションでは①②③とも合格。<code>UserPromptSubmit</code> は今ターン外で発火するため、発火実証は次ターン以降／<code>/hooks</code> 再読込で担保する。`,
+  },
+  {
+    n:6, model:"opus", phase:"conclude",
+    title:"結論:ガード付きグローバルフック × A方式 × 逐次Edit",
+    body:`採用構成＝『<code>UserPromptSubmit</code>(グローバル, <code>test -f</code> ガード)で指示注入 → 新クエリごとに A方式でリセット → 分解→仮説→評価→検証→結論 を1枚ずつ <code>Edit</code> 保存』。原理上フックは生CoTを読めないので、自動化の上限は『指示の自動注入 × 私による執筆』。“勝手に全文を完全自動”は不可、という線引きを明示した上での最大限の自動化。`,
+  },
+  {divider:true, tag:"Run 2", q:"クエリをアーカイブ式で蓄積し、HTML3点をフォルダ格納、git はコミット可・push 不可で準備"},
+  {
+    n:7, model:"opus", phase:"decompose",
+    title:"3系統に分解する",
+    body:`要求は独立した3系統。①表示＝ライブ思考を『最新クエリのみ(A方式)』から『全クエリ蓄積(アーカイブ)』へ ②配置＝散らかった直下の3 HTML(index/flow/live)をフォルダへ集約 ③版管理＝<code>git</code> は<b>コミット可・push 不可</b>で準備。論点は『移動が既存の相互参照とフックのガードを壊さないか』『push をどう確実に止めるか』。`,
+  },
+  {
+    n:8, model:"sonnet", phase:"hypothesis",
+    title:"flat BLOCKS + 区切りブロックで蓄積",
+    body:`アーカイブは『1クエリ＝<code>{divider:true,...}</code> 区切り＋その配下カード群』を <code>BLOCKS</code> 末尾へ積むだけにする。単一センチネル <code>// CARDS_END</code> の前に追記する既存の仕組みを温存でき、ネストしたセンチネル不要で Edit が衝突しない。フォルダ移動は3つを同一フォルダへ一括移動すれば <code>iframe</code> の兄弟参照が保たれる。git は『remote を付けない』だけで push を物理的に不能化。`,
+  },
+  {
+    n:9, model:"opus", phase:"branch",
+    title:"push 抑止の方式を選ぶ",
+    body:`『コミット可・push しない』の実装方法が分岐点。強制力と将来の柔軟性のトレードオフ。`,
+    branch:[
+      {chosen:true,  label:"A. remote を付けず init & commit", note:"採用。リモート未設定なので push 先が無く実行不能。後で本当に公開したくなったら remote 追加で押せる、緩く可逆な抑止。ユーザーの『〜つもり』(意図)に最適。"},
+      {chosen:false, label:"B. pre-push フックで常時ブロック", note:"強制力は最大だが、将来 push したくなった時にフック削除が要る。今回は意図ベースの抑止で十分なので不採用。"},
+    ],
+  },
+  {
+    n:10, model:"sonnet", phase:"evaluate",
+    title:"移動の副作用と秘密の安全性を評価",
+    body:`最大の落とし穴＝フックのガード <code>test -f thinking-live.html</code> は cwd 直下を見るので、<code>thinking-dashboard/</code> へ移すと発火しなくなる → ガードと指示文のパスを <code>thinking-dashboard/thinking-live.html</code> へ更新が<b>必須</b>。秘密面は既存 <code>.gitignore</code> が <code>.env</code>/<code>.env.*</code>・<code>local/</code>・<code>**/*.jsonl</code>(samples 除く)を多重で無視済みで安全。<code>.env</code> 実体は無く <code>.env.example</code> のみ。`,
+  },
+  {
+    n:11, model:"haiku", phase:"verify",
+    title:"検証方針(移動後の健全性)",
+    body:`①移動後の <code>thinking-dashboard/thinking-live.html</code> を node で構文チェック(JS OK・カード数) ②更新したフックを新パスで pipe-test(妥当 JSON＋ガード動作) ③<code>git status</code>/<code>git ls-files</code> で <code>.env</code>・<code>local/</code> が未追跡、HTML3点が <code>thinking-dashboard/</code> 配下で追跡されることを確認。最後に <code>git remote -v</code> が空＝push 不能を確認。`,
+  },
+  {
+    n:12, model:"opus", phase:"conclude",
+    title:"結論:アーカイブ式 × フォルダ集約 × remote無しコミット",
+    body:`採用＝『<code>divider</code> 区切りで全クエリを蓄積 → 3 HTML を <code>thinking-dashboard/</code> へ集約 → <code>git init</code> し remote 無しで初回コミット(push 不能)』。連動して、自動追記フックを<b>アーカイブ方式</b>(既存ランを消さず末尾に Run を追加)かつ<b>新パス</b>(<code>thinking-dashboard/</code>)へ更新する。これで『解いたクエリの思考が積み上がる単一アーカイブ』が、セッションを跨いで自動更新される。`,
+  },
+  // CARDS_END
+];
+
+function cardHTML(b){
+  if(b.divider){
+    return `
+    <div class="runsep">
+      <div class="ln"></div>
+      <div class="lab"><span class="tag">${b.tag||""}</span><span class="q">${b.q||""}</span></div>
+    </div>`;
+  }
+  const m = MODELS[b.model];
+  let branch = "";
+  if(b.branch){
+    branch = '<div class="branch">' + b.branch.map(o =>
+      '<div class="opt '+(o.chosen?'chosen':'rejected')+'">'+
+        '<span class="otag">'+(o.chosen?'採用':'却下')+'</span>'+
+        '<span class="olabel">'+o.label+'</span>'+
+        '<em>'+o.note+'</em>'+
+      '</div>').join('') + '</div>';
+  }
+  return `
+    <div class="card" style="--mc:${m.color}">
+      <div class="rail"><span class="dot"></span></div>
+      <div class="cbody">
+        <div class="chead">
+          <span class="step">#${b.n}</span>
+          <span class="kicker">${PHASES[b.phase]}</span>
+          <span class="mbadge" style="--mc:${m.color}">${m.label}</span>
+          <span class="status done">✓ 完了</span>
+        </div>
+        <h3>${b.title}</h3>
+        <p>${b.body}</p>
+        ${branch}
+      </div>
+    </div>`;
+}
+
+let playing = false, timer = null;
+
+function render(){
+  const tl = document.getElementById("timeline");
+  tl.innerHTML = BLOCKS.map(cardHTML).join("");
+  const cards = BLOCKS.filter(b => !b.divider);
+  const runs  = BLOCKS.filter(b => b.divider).length;
+  // 最新ラン(最後の divider 以降)の進捗で状態とバーを出す
+  let li = -1; BLOCKS.forEach((b,i) => { if(b.divider) li = i; });
+  const latest = BLOCKS.slice(li + 1).filter(b => !b.divider);
+  const done = latest.some(b => b.phase === "conclude");
+  document.getElementById("status").innerHTML = done
+    ? '<span class="st done">● 完了</span>'
+    : '<span class="st run">◍ 解析中…</span>';
+  document.getElementById("fill").style.width = Math.min(latest.length/EXPECTED_STEPS,1)*100 + "%";
+  document.getElementById("count").textContent = runs + " クエリ / " + cards.length + " カード";
+  document.getElementById("fcount").textContent = "（" + runs + " ラン・" + cards.length + " カード）";
+  if(!playing){
+    const last = tl.querySelector(".card:last-child");
+    if(last) last.scrollIntoView({behavior:"smooth", block:"center"});
+  }
+}
+
+function play(){
+  reset();
+  const cards = [...document.querySelectorAll(".card")];
+  if(!cards.length) return;
+  playing = true;
+  cards.forEach(c => c.classList.add("pre"));
+  let i = 0;
+  const step = () => {
+    if(i >= cards.length){ playing = false; return; }
+    cards[i].classList.remove("pre");
+    cards[i].scrollIntoView({behavior:"smooth", block:"center"});
+    i++; timer = setTimeout(step, 850);
+  };
+  step();
+}
+function reset(){
+  clearTimeout(timer); playing = false;
+  document.querySelectorAll(".card").forEach(c => c.classList.remove("pre"));
+}
+
+document.getElementById("play").onclick = play;
+document.getElementById("reset").onclick = reset;
+render();
+</script>
+</body>
+</html>

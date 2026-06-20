@@ -1,0 +1,55 @@
+# ============================================================
+# 公開リポジトリ用 .gitignore(秘密の多重防御)
+# create-expo-app 後に生成される .gitignore とマージすること。
+# ここに書いた「秘密系」のルールは必ず残す。
+# ============================================================
+
+# --- 秘密・機密(最優先) --------------------------------------
+# 環境変数(API キー / Admin キーなど)。.env.example だけ公開。
+.env
+.env.*
+!.env.example
+
+# 機密フォルダ。中身は一切追跡しない(README だけ例外)。
+local/
+!local/README.md
+
+# 本物の Claude Code ログ・各種ログのコピー(誤コミット防止の多重防御)
+**/*.jsonl
+!samples/**/*.jsonl
+*.key
+*.pem
+secrets/
+credentials*.json
+
+# --- Node / Expo ---------------------------------------------
+node_modules/
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.tsbuildinfo
+
+# Native builds
+/ios/
+/android/
+*.orig.*
+*.apk
+*.aab
+*.ipa
+
+# Metro
+.metro-health-check*
+
+# --- ログ・キャッシュ ----------------------------------------
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# --- OS / エディタ -------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
