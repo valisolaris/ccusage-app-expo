@@ -1,76 +1,106 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-18(仕様確定・実装着手前)
+> 最終更新: 2026-06-20(アーキテクチャを **B案=中継サーバ + Expoビューア** に確定。実装着手前)
+
+## 0. 重要な前提(必ず最初に読む)
+- **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
+- 過去セッションでツール出力が壊れ、**実際には作られていない成果を“完成”と誤報告した経緯がある**。本計画では各ステップ後に `ls`/`git status`/`grep` で**現物確認してから次へ進む**ことを必須とする。
 
 ## 1. コンセプト
-LLM のトークン使用量・コストを可視化する、**ccusage のユニバーサル(iOS / Android / Web)版**。
-クラウドを使わず**ローカル完結**。
+LLM(Claude Code / Codex 等)のトークン使用量・コストを**スマホから見る**ビューア。
+ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ単体では成立しない。
+→ **ログと集計は PC に置いたまま、スマホはそれを“見に行く”ビューアに徹する**(セルフホスト)。
 
-## 2. 確定仕様
+## 2. 確定仕様(アーキテクチャ = B案)
 
 | 項目 | 決定内容 |
 |---|---|
-| プラットフォーム | Expo ユニバーサル(iOS / Android / Web)。**まず Web 版から着手** |
-| MVP データソース | **ローカル JSONL ログ**(`~/.claude/projects/**/*.jsonl`)を Web 版で直読み |
-| 将来のデータソース | Anthropic Admin Usage/Cost API → 他社公式 API → 他ツールのローカルログ |
-| 対象モデル | MVP は Claude 中心。設計はマルチプロバイダ拡張前提 |
-| 主機能 | コスト集計 / ダッシュボード(日次・モデル別グラフ)/ モデル別内訳(input・output・cache 別) |
-| 保存 | ローカル完結(モバイル=端末内 DB / Web=IndexedDB or メモリ) |
-| 料金計算 | 内蔵価格表 +(あれば)ログの `cost` 値で補正 |
-| UI | おまかせ(実用性と見栄えのバランス。Claude 側で決定) |
+| 構成 | **B案: 中継サーバ + Expoビューア**。クラウドは使わない |
+| 中継サーバ | PC(Windows 11 / Node 22)で常駐。`ccusage <source> <period> --json` を実行し HTTP で JSON を返す“受付係”。集計は ccusage に丸投げ(再実装しない) |
+| ビューア | Expo(React Native + TS)。同一WiFi内で PC の `IP:4000` を叩いて表示。iOS/Android/Web |
+| 閲覧の前提 | **PC が起動し中継サーバが動いている間だけ閲覧可**(クラウド非使用の代償。納得済み) |
+| 範囲 | まず**自宅WiFi内**。外出先は将来 Tailscale(VPN)で(クラウド保管ではない) |
+| データソース | ローカル JSONL(`~/.claude/projects/**/*.jsonl` ほか)。定額(Max/Pro)の Claude Code 使用量は公式APIで取れず、これが唯一の手段 |
+| 認証 | Bearer トークン。`API_TOKEN` 未設定なら localhost のみ bind(無認証でLAN公開する事故を防ぐ) |
+| 保存(アプリ側) | URL=AsyncStorage / トークン=SecureStore。クラウドなし |
+| 出るデータ | **使用量の集計値のみ**(日付/トークン/コスト/モデル名)。**会話本文は出さない** |
 
-### 重要な技術的前提(設計の制約)
-- **定額(Max/Pro)プランの Claude Code 使用量は公式 API では取得不可** → ローカル JSONL ログが唯一の手段(= ccusage が存在する理由)。
-- **Admin の Usage & Cost API** は API キー(Console / 組織)利用者向け。管理者キー `sk-ant-admin...` が必要。
-- → だから「ローカルログ直読み(Web版)」を MVP の中心に据える。
+### アーキテクチャ図
+```
+[PC (Windows 11) ※起動中]
+  Claude Code / Codex → ~/.claude/projects/**/*.jsonl
+  中継サーバ server/ (Node + Hono)
+     └ ccusage <source> <period> --json を実行 → GET /api/usage で JSON 返却
+       Bearer 認証 / 0.0.0.0:4000
+            │  同一WiFi(例 192.168.0.x)
+            │  ※将来: Tailscale で外出先から
+  [スマホ / Web] app/ (Expo)
+     └ fetch で中継サーバを叩く → 日次/月次 + 棒グラフ
+```
 
-## 3. アーキテクチャ方針
-- **Web/デスクトップ版(Expo Web)** = ローカルログ直読み(File System Access API + ファイル/フォルダ選択フォールバック)。サーバー不要。
-- **モバイル版(iOS/Android)** = 当面は API データ中心。定額ユーザー向けローカルログ同期(同一 LAN 同期 or 手動エクスポート取込)は将来拡張。
-- **保存はすべて端末内**。クラウドなし。
+## 3. 実装フェーズ(検証ステップ内蔵)
 
-## 4. 実装フェーズ(第1フェーズ = Web版 × ローカルログ)
-- [ ] 1. プロジェクト雛形: `create-expo-app`(TypeScript / Expo Router)+ Web 有効化
-- [ ] 2. ログ取込: File System Access API(対応ブラウザ)+ ファイル/フォルダ選択フォールバックで JSONL 読込
-- [ ] 3. パーサ: 各行から model・input/output/cache トークン・timestamp・(あれば)cost を抽出する型付きパーサ
-- [ ] 4. 集計エンジン: 日次 × モデル × トークン種別で集計、内蔵価格表でコスト算出(ccusage 互換単価)
-- [ ] 5. ダッシュボード UI: サマリカード(総コスト/総トークン)、日次推移グラフ、モデル別内訳テーブル
-- [ ] 6. 状態管理 & 保存: 取込結果をローカル保存し再訪時に復元
+各フェーズの完了条件(✓)を満たし、現物を確認してから次へ。
 
-各ステップは小さく区切り、都度動作確認する。
+### Phase 0: 中継サーバを完成・検証 ← まずここ
+- [ ] `server/` で `npm install` → **`node_modules` の実在を確認**
+- [ ] `server/src/index.js` を完成版に:Bearer 認証 / `crypto.timingSafeEqual` / `API_TOKEN` 未設定なら localhost のみ bind / `since`・`until` を `^\d{8}$` 検証 / エラーの HTTP ステータス分離(ENOENT→503, timeout→504, parse→502)/ 60秒キャッシュ / `hono/logger` + 起動時 LAN URL 表示 / `ENABLE_CORS` オプトイン
+- [ ] ユーザーが `server/.env` を作成し `API_TOKEN` を設定(※AIは `.env` を読まない/触らない)
+- ✓ 検証: 起動 → `curl /health` が 200 / 誤トークンで 401 / `GET /api/usage?source=claude&period=daily` が**実データ JSON**
 
-## 5. 実装オーケストレーション方針(ユーザー指示)
-- 並列可能なタスクはエージェントで**並列実行**して効率化。
-- モデルは適材適所で割り当て、**トークンを節約**:
-  - `haiku` = 軽い調査・定型作業 / `sonnet` = 標準実装 / `opus` = 設計・難所のみ。
-- **コードレビューは二段構え**:Claude のレビュー + **Codex による第三者レビュー**を計画に必ず入れる。
-  - Codex 実行は **`codex exec --sandbox read-only`**(読み取り専用)。
-  - stdin は `< /dev/null` でリダイレクト(開いたままだとハングする / グローバル CLAUDE.md 既知事項)。
-- 他 AI(Codex / Antigravity)が適している場面はそちらを呼び出す。
-  - ⚠ **Antigravity は非対話 CLI を持たない**(Deep Research は GUI チャット専用、2026-06-18 確認)。CLI 連携は Codex 前提で計画すること。
+### Phase 1: Expo 雛形 + 最小表示(MVP)
+- [ ] `create-expo-app app --template blank-typescript` → **`app/.git` を除去**(埋め込みリポ対策)
+- [ ] 依存追加: `@tanstack/react-query` / `@react-native-async-storage/async-storage` / `expo-secure-store`
+- [ ] 実装: `types.ts` `theme.ts` `format.ts` `storage.ts` `api.ts`(AbortController タイムアウト)/ `screens/SettingsScreen.tsx`(URL+トークン)/ `screens/UsageScreen.tsx`(日次)/ `App.tsx`(自前タブ、追加依存なし)
+- ✓ 検証: `npx tsc --noEmit` エラー0 / `npx expo export --platform web` バンドル成功 / Web か実機で日次表示
 
-## 6. 次セッションの開始手順(再開メモ)
-1. この `PROJECT_PLAN.md` を読む。
-2. 第1フェーズの未完了チェックボックスから再開。
-3. 可能ならユーザーから**実データの JSONL を1〜2行**もらってパーサを実データ形式に合わせる(無ければ ccusage 公開フォーマットで進行可)。
-4. 雛形作成は `create-expo-app`(ネット接続でパッケージ取得が走る)。
-5. Windows 環境。Bash でのコミットは here-string を使わない(`git commit -m "..."` か `-F <file>`)。
-6. Python は uv 経由インストール。**`uv run python ...`** で呼ぶ(`python.exe` 直叩きはPATH無しで失敗)。`PYTHONUTF8=1` を設定し、コンソールへ非ASCII(✓ ≥ ✗ 等)を出さない(cp932 で落ちる)。
+### Phase 2: 表示の作り込み + グラフ
+- [ ] 月次タブ / source 切替(claude⇔codex)/ pull-to-refresh
+- [ ] **既存 `UsageChart.tsx` を流用**して棒グラフ統合(`react-native-gifted-charts` + `react-native-svg`)
+- ✓ 検証: `tsc` / パッケージ追加後は `expo start -c` / グラフ表示・切替・更新を目視
 
-## 7. 公開リポジトリの取り扱い(GitHub public 予定)
-最終的に **GitHub へ public で push** する。秘密が最初から漏れない構成を先に用意済み:
-- `local/` … 機密(API キー・本物の JSONL ログ・走り書き)。フォルダごと git 管理外。README だけ追跡。
-- `.env` … 追跡しない。ダミーの `.env.example` のみ公開。
-- `samples/` … サニタイズ済み(偽データ)サンプルのみ公開可。本物は置かない。
-- `.gitignore` … `**/*.jsonl`(samples 除く)・`*.key`・`*.pem`・`secrets/`・`credentials*.json` などを多重防御。
-- API キーは原則アプリ内入力 → セキュアストレージ保存。`EXPO_PUBLIC_` 接頭辞はバンドルに露出するためシークレットに使わない。
+### Phase 3: Web 開発フロー + ドキュメント
+- [ ] `ENABLE_CORS=true` での Web 確認手順を整備(QR不要の開発)
+- [ ] `docs/DEVELOPMENT.md`(開発フロー・コマンド・ハマりどころ)/ ルート `README.md`
+- ✓ 検証: `$env:ENABLE_CORS="true"; npm start` + `expo start --web` で取得可 / 手順の再現
+
+### 将来(オプション)
+- Tailscale で外出先アクセス(クラウド保管ではなく自宅LANへの安全な通り道)
+- session / blocks タブ(5時間ブロック)/ 累積コストの折れ線(グラフ第2弾)/ 複数PC集約
+
+## 4. 実装オーケストレーション方針
+- 並列可能なタスクはエージェントで**並列実行**。
+- モデル適材適所:`haiku`=軽い調査/`sonnet`=標準実装/`opus`=設計・難所。
+- **二段レビュー**:Claude のレビュー + **Codex 第三者レビュー**(`codex exec --sandbox read-only`、stdin は `< /dev/null`)。
+- **各ステップ後に現物確認**(`ls`/`git status`/`grep`)。**コミットは `git log` で実在確認してから報告**(偽完了の再発防止)。
+
+## 5. Windows 環境のハマりどころ
+- スマホから繋がらない → **ファイアウォールでポート4000の受信 Allow**(`New-NetFirewallRule ... -Profile Any`)。ブロック削除だけでは不可。
+- `baseUrl` の使い分け:**web=`http://localhost:4000` / 実機=`http://<PCのIP>:4000`**(この環境では `192.168.0.7`、Wi-Fiは未接続で有線)。
+- パッケージ追加後は `expo start -c`(Metro キャッシュ)。
+- Bash でのコミットは here-string を使わない(`git commit -m "..."` か `-F <file>`)。
+
+## 6. 公開リポジトリの取り扱い(GitHub public 予定)
+秘密が最初から漏れない構成は整備済み(再利用する):
+- `local/` … 機密(APIキー・本物の JSONL・走り書き)。フォルダごと管理外、README だけ追跡。
+- `.env` … 追跡しない。`.env.example` のみ公開。AIは `.env` を読まない/触らない。
+- `samples/` … サニタイズ済みサンプルのみ。本物は置かない。
+- `.gitignore` … `**/*.jsonl`(samples除く)・`*.key`・`*.pem`・`secrets/`・`credentials*.json` を多重防御。
+- API キー類はアプリ内入力 → セキュアストレージ。`EXPO_PUBLIC_` 接頭辞はバンドル露出するためシークレットに使わない。
 
 **push 前チェックリスト:**
-- [ ] `git status` で `.env` / `local/` 配下 / 本物 `.jsonl` が含まれていないか確認
-- [ ] `create-expo-app` が生成した `.gitignore` と本ファイルの秘密ルールをマージ済みか
-- [ ] コミット履歴に過去の秘密が混入していないか(混入時は履歴ごと除去)
+- [ ] `git status` で `.env` / `local/` 配下 / 本物 `.jsonl` が含まれていないか
+- [ ] `create-expo-app` 生成の `.gitignore` と本ファイルの秘密ルールをマージ済みか
+- [ ] コミット履歴に秘密が混入していないか
+
+## 7. 次セッションの開始手順(再開メモ)
+1. この `PROJECT_PLAN.md` と `docs/STATUS.md` を読む。
+2. **まず現物確認**(`git ls-files` / `ls server app docs`)— 計画と実態がズレていないか。
+3. Phase 0 の未完了チェックボックスから再開。
+4. 可能ならユーザーから実データ JSONL を1〜2行もらってパーサ/表示を実形式に合わせる(無くても ccusage の `--json` 形式で進行可)。
 
 ## 8. 進行ログ
-- 2026-06-18: ユーザーと2巡の質問で仕様確定。実装は未着手。Web版×ローカルログから始める方針で合意。
-- 2026-06-18: 公開前提の秘密ガード構成を先行作成(.gitignore / .env.example / local/ / samples/)。git は未初期化。
+- 2026-06-18: 仕様の初版(当初はA案=Web直読み)。
+- 2026-06-20: ツール出力破損により「完成」と誤報告した経緯を発見・是正。実態は実装着手前と確認。
+- 2026-06-20: 「PCオフでもスマホで見たい」要件を検討 → クラウド必須と判明したが、ユーザーは**クラウド不使用・PC起動前提**を選択。**アーキテクチャを B案(中継サーバ + Expoビューア)に確定**。本計画書を B版へ全面改訂。

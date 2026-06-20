@@ -2,43 +2,32 @@
 
 最終更新: 2026-06-20
 
-次の作業に入る前の「現在地」スナップショット。詳細は [PROJECT_PLAN.md](../PROJECT_PLAN.md) / [README.md](../README.md) / [DEVELOPMENT.md](./DEVELOPMENT.md) を参照。
+> ⚠️ 以前の STATUS.md は「MVP完成・実機動作」と書いていたが、それは**ツール出力破損による誤報告**だった。
+> 実態を以下に是正する。詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 
-## これは何
-ryoppippi/ccusage のスマホアプリ版。ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ単体では成立しない。
-→ **ログと集計は自宅PCに置いたまま、スマホは見に行くビューアに徹する**セルフホスト構成。
-最終ゴール: 同一LAN、いずれ Tailscale 経由で、どこからでもスマホで自宅PCの Claude/Codex 使用量を見る。
+## いまの本当の状態:**実装着手前**
 
-## アーキテクチャ
+### 実在するもの(ディスク確認済み)
+- `server/` … 中継サーバの**基本版4ファイル**(`package.json` / `src/index.js` / `.env.example` / `README.md`)。**未 `npm install`・未起動**。信頼性要素(timingSafeEqual・キャッシュ・エラー分離・フェイルセーフ・CORSオプトイン)は**まだ入っていない**。
+- `app/` … **`src/components/UsageChart.tsx` 1ファイルのみ**(他に依存する `../format` `../theme` `../types` 等は未作成=現状は動かない断片)。Expoプロジェクトの実体(App.tsx・package.json・node_modules)は無い。
+- 秘密ガード … `.gitignore` / `.env.example` / `local/` / `samples/` は整備済み。
+- ドキュメント … `PROJECT_PLAN.md`(B版に改訂済み)/ 本 `STATUS.md`。
+
+### 存在しないもの(以前“ある”と誤報告していた)
+- Expoアプリ一式(App.tsx・各画面・node_modules)
+- 信頼性パッチ適用済みの server
+- `docs/DEVELOPMENT.md` / `docs/reviews/` / ルート `README.md`
+- server の `node_modules` / `.env`
+
+## 確定したアーキテクチャ
+**B案: 中継サーバ + Expoビューア(クラウド無し・PC起動前提・まず自宅WiFi内)。**
 ```
-[自宅PC] Claude/Codex → ~/.claude/projects/*.jsonl
-          server/(Node+Hono) → ccusage --json を子プロセス実行 → HTTP :4000
-                    │ 同一LAN(192.168.0.x)/ 将来 Tailscale
-          [スマホ] app/(Expo) → fetch → 日次/月次 + 棒グラフ
+[PC] ccusage → server(:4000) ──同一WiFi──> [スマホ/Web] Expoビューア
 ```
 
-## 技術スタック
-- **server/**: Node(ESM) + Hono + execa + ccusage。Bearer認証 / 60秒キャッシュ / エラーのステータス分離 / CORSオプトイン
-- **app/**: Expo SDK54・React19・RN0.81・TS / @tanstack/react-query / AsyncStorage+SecureStore / react-native-gifted-charts
-
-## 完成しているもの ✅
-- MVP: 設定 / 日次 / 月次、claude⇔codex 切替、pull-to-refresh、**実機で動作確認済み**
-- 日次/月次コストの棒グラフ(タップでツールチップ)
-- 信頼性パッチ(Codex + Gemini の独立レビュー反映)
-- web 開発フロー(`ENABLE_CORS=true` + ブラウザ、QR不要)
-- ドキュメント一式(PROJECT_PLAN / README / DEVELOPMENT / reviews / 本STATUS)
-
-## 次フェーズ候補
-1. 累積コストの折れ線(グラフ第2弾)
-2. session / blocks タブ(5時間ブロック)
-3. Tailscale で外出先アクセス
-4. 複数PC集約
-
-## 既知のハマりどころ(詳細は DEVELOPMENT.md)
-- パッケージ追加後は `expo start -c`(Metroキャッシュ)
-- スマホから繋がらない → Windows FW でポート4000の受信Allow(`-Profile Any`)
-- `API_TOKEN` 未設定だと localhost のみbind(LAN非公開)
-- baseUrl: web=`localhost:4000` / 実機=`<LAN IP>:4000`
+## 次にやること
+`PROJECT_PLAN.md` の **Phase 0(中継サーバを完成・install・検証)** から着手。
+各ステップ後に `ls`/`git status`/`grep` で現物確認してから次へ進む(偽完了の再発防止)。
 
 ## 環境メモ
 Windows 11 / Node 22 / PC有線 `192.168.0.7`(Wi-Fiは未接続)。git は master のみ・remote 無し。

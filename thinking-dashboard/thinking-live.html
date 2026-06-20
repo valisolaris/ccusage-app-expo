@@ -294,6 +294,112 @@ const BLOCKS = [
     title:"結論:ワンコマンド opt-in でひな形導入",
     body:`採用＝『<code>~/.claude/templates/thinking-dashboard/</code>(空アーカイブの汎用テンプレ) ＋ <code>~/.claude/scripts/new-thinking-dashboard.sh</code>』。新規プロジェクトのルートで <code>bash ~/.claude/scripts/new-thinking-dashboard.sh</code> を<b>1回</b>叩けば 3点が配置され、以後は既存フックが自動追記。全プロジェクト自動生成は<b>意図的に不採用</b>(opt-in でクラッタ回避)。フックは作成役ではなく『在る所だけ追記』という設計が一貫する。`,
   },
+  {divider:true, tag:"Run 5", q:"実装着手前にプロジェクトプランを精査し、Web直読み版とリレーサーバ版の食い違いを解消して実装計画を固める"},
+  {
+    n:25, model:"opus", phase:"decompose",
+    title:"『計画を練る』の前に現物の矛盾を分解する",
+    body:`タスクは『<code>PROJECT_PLAN.md</code> を精査して実装計画を練る』。だが現物を読むと<b>2つの設計が混在</b>していた。①<code>PROJECT_PLAN.md</code>(2026-06-18・ユーザーが意図して書いた版)＝『Expo <b>Web版</b>から着手し、<code>File System Access API</code> でローカル <code>~/.claude/**/*.jsonl</code> を<b>直読み</b>。サーバー不要』。②ディスクに残る <code>server/</code>(Node+Hono)＋<code>STATUS.md</code>＝『PC で <code>ccusage</code> を実行する<b>中継サーバ</b>を立て、スマホが LAN/Tailscale 越しに取得』。両者は<b>別アーキテクチャ</b>。計画を書く前に、どちらを正とするかを決める必要がある。`,
+  },
+  {
+    n:26, model:"sonnet", phase:"hypothesis",
+    title:"2案は『誰がどこで見るか』が違う別MVPだと捉える",
+    body:`核心の制約は共通: 定額(Max/Pro)の Claude Code 使用量は<b>公式APIで取れず、ローカル JSONL が唯一の источник</b>。ログは PC にある。差は『閲覧する場所』。A=<b>PCのブラウザ</b>でログを直読みするデスクトップ・ダッシュボード(スマホからは見えない)。B=<b>スマホ</b>から PC のデータを見るビューア(中継サーバ必須)。つまり『PCで見たい』のか『スマホで見たい』のかで正解が分かれる、という仮説。`,
+  },
+  {
+    n:27, model:"opus", phase:"branch",
+    title:"アーキテクチャの分岐(ここがユーザー判断点)",
+    body:`どちらを MVP の中心に据えるか。フォルダ名 <code>ccusage-app-expo</code>・過去の Tailscale 言及は B 寄り、明文の <code>PROJECT_PLAN.md</code> は A。`,
+    branch:[
+      {chosen:false, label:"A. Expo Web 直読み(サーバ無し)", note:"最小構成・ネットワーク不要・プライバシー最良。ただし File System Access API は Chromium 限定で、本質的に『PC上のブラウザ専用ツール』。スマホからは自分のPCのログを見られない。ccusage のパース/料金計算を自前再実装する必要。"},
+      {chosen:true,  label:"B. 中継サーバ + Expo ビューア(推奨・要確認)", note:"PCで ccusage をそのまま実行し JSON を返す→スマホ/Web どこからでも閲覧。ccusage を再実装せず流用できる。既存 server/ が良い叩き台。代償は PC常駐・FW設定・遠隔は Tailscale。『スマホで見たい』が真の目的なら B。"},
+    ],
+  },
+  {
+    n:28, model:"sonnet", phase:"evaluate",
+    title:"各案の技術的現実と落とし穴を評価",
+    body:`A の罠: <code>File System Access API</code> は Chrome/Edge のみ(Safari/Firefox 不可)、フォルダ許可は原則セッション毎(永続化は要追加実装)、モバイルブラウザ非対応。さらに料金表を内蔵し ccusage 相当の集計を自前で持つ保守コスト。B の罠: PC が起動&サーバ常駐していないと見えない、Windows 受信FW(<code>-Profile Any</code> の Allow 規則)、遠隔は Tailscale 前提。共通の安全面: 返すのは使用量の集計値のみ(会話本文を出さない)、<code>.env</code>/<code>local/</code>/<code>*.jsonl</code> は <code>.gitignore</code> 済み、公開リポ前提の秘密ガードは整備済み。<b>実在資産</b>は server 基本版4ファイル(未install)＋孤立した <code>UsageChart.tsx</code> のみ=Bなら server を install/検証から、Aなら雛形から。`,
+  },
+  {
+    n:29, model:"haiku", phase:"verify",
+    title:"計画の健全性をどう担保するか",
+    body:`今回の教訓(壊れたツール出力で『偽の完了』を報告)を踏まえ、計画段階から検証を組み込む: ①各ステップ後に <code>ls</code>/<code>git status</code>/<code>grep</code> で<b>現物を確認してから</b>次へ ②<code>npm install</code> は <code>node_modules</code> の実在を確認 ③サーバは起動して <code>/health</code> を <code>curl</code>、アプリは <code>tsc --noEmit</code>＋実機 or Web で目視 ④重要変更は Codex <code>--sandbox read-only</code> で第三者レビュー。STATUS.md は実態と乖離しているので<b>破棄/書き直し</b>対象。`,
+  },
+  {
+    n:30, model:"opus", phase:"conclude",
+    title:"結論:B(中継サーバ+ビューア)を推奨、ユーザー確認後に詳細計画を確定",
+    body:`暫定結論=『スマホで見たい』が真の狙いなら<b>B(中継サーバ + Expo ビューア)</b>を正式採用し、<code>PROJECT_PLAN.md</code> を A から B へ更新する。理由: 目的に直結/ccusage 流用で堅牢/既存 server が叩き台。実装順は Phase0 server を install&検証→Phase1 Expo 雛形+設定/日次表示→Phase2 グラフ→Phase3 Tailscale。ただし A(Web直読み)も正当な選択なので、<b>着手前にユーザーへ A/B を確認</b>するのが正しい順序。確定後に各フェーズの詳細(検証ステップ込み)を <code>PROJECT_PLAN.md</code> に書き下す。`,
+  },
+  {divider:true, tag:"Run 6", q:"『PCがオフでもスマホでWebベースで見たい』という要件はA/B/ハイブリッドで満たせるか、満たせないなら何が要るか"},
+  {
+    n:31, model:"opus", phase:"decompose",
+    title:"『PCオフでも見たい』を制約として分解する",
+    body:`ユーザーの追加要件=<b>PCを起動していなくてもスマホでWebベースで使用量を見たい</b>。これを技術制約に落とすと: データ(JSONL)は<b>PCの中にしか無い</b> → PCがオフなら、スマホが見られるのは『事前にPC外へコピーされたデータ』だけ。論点は『A/B/ハイブリッドのどれかでこれを満たせるか』『満たせないなら最小の追加要素は何か』。`,
+  },
+  {
+    n:32, model:"sonnet", phase:"hypothesis",
+    title:"A も B も PC依存=ハイブリッドでも解決しないと仮説",
+    body:`A(Web直読み)は<b>PCのブラウザでPCのファイルを読む</b>、B(中継サーバ)は<b>PCのサーバが応答する</b>。どちらもデータ源がPC内なので<b>PC必須</b>。よって『3=A+B』でも PCオフ問題は未解決、というのが仮説。満たすには『PC以外の常時オンな保管先』が論理的に<b>必須</b>=クラウド層の追加。`,
+  },
+  {
+    n:33, model:"opus", phase:"branch",
+    title:"PCオフ対応の実装手段を選ぶ",
+    body:`要件を満たす構成の分岐。鮮度・クラウド依存・手間のトレードオフ。`,
+    branch:[
+      {chosen:true,  label:"C. PC→クラウド保管先へ定期push、スマホはクラウドを読む", note:"推奨。PCはオン時に集計JSONを常時オンの保管先(private GitHubリポ/Gist・Cloudflare KV・Supabase等)へ送る。スマホはPCオフでも『最後の同期時点』を閲覧。データは数KBの集計値のみ。"},
+      {chosen:false, label:"B + スマホ側キャッシュ", note:"クラウド不要。PCオン時は最新、オフ時は前回取得分(古い)を表示。安いが『PCオフでも最新』にはならない。"},
+      {chosen:false, label:"A / B / ハイブリッド単体", note:"却下(要件未達)。いずれもPC必須でPCオフでは閲覧不可。"},
+    ],
+  },
+  {
+    n:34, model:"sonnet", phase:"evaluate",
+    title:"原則破りと露出範囲を評価",
+    body:`C は PROJECT_PLAN の<b>『クラウド非使用・ローカル完結』原則を破る</b>。ただしクラウドへ出るのは<b>使用量の集計値のみ(日付/トークン/コスト/モデル名)</b>で<b>会話本文は出ない</b>→露出は小さいが非ゼロ、ここは明示が必要。保管先は無料枠・数KBで足り、push は PC のスケジューラ(タスクスケジューラ/cron)で『オン時に同期』。鮮度は同期間隔依存=リアルタイムではない点を期待値として握る。`,
+  },
+  {
+    n:35, model:"haiku", phase:"verify",
+    title:"方式選定後の検証観点",
+    body:`C 採用時の確認: ①PC側 push スクリプトが ccusage 集計を保管先へ書けるか(認証トークンは local/・.env に隔離) ②保管先が PCオフ中もスマホから読めるか(別ネットワーク/モバイル回線で) ③スマホは集計値のみ取得し会話本文が無いこと ④秘密(保管先トークン)が公開リポに混入しないか <code>git ls-files</code> で確認。`,
+  },
+  {
+    n:36, model:"opus", phase:"conclude",
+    title:"結論:要件には構成C(クラウド同期)が必須。原則の更新可否はユーザー判断",
+    body:`『PCオフでもスマホでWeb閲覧』は A/B/ハイブリッドでは原理的に不可能で、<b>構成C(PC→常時オン保管先→スマホ)が必須</b>。これは『クラウド非使用』原則の変更を伴うため、<b>採用可否はユーザーの判断</b>。代替は『B+キャッシュ(クラウド無し・オフ時は古いデータ)』。次アクション=ユーザーに C / B+キャッシュ / B のみ を確認 → 選んだ方向で <code>PROJECT_PLAN.md</code> を全面改訂し、フェーズと検証を書き下す。`,
+  },
+  {divider:true, tag:"Run 7", q:"B構成(中継サーバ+Expoビューア・クラウド無し・PC起動前提)で実装計画をフェーズ・検証つきに固める"},
+  {
+    n:37, model:"opus", phase:"decompose",
+    title:"『計画を固める』に必要な要素を分解",
+    body:`確定事項=<b>B構成</b>(PCの中継サーバ＋Expoビューア、クラウド無し、閲覧時はPC起動が前提、まず自宅WiFi内)。計画に落とすべきは ①アーキ図と確定仕様の更新(A版の<code>PROJECT_PLAN.md</code>をB版へ全面改訂) ②フェーズ分割(server→app雛形→表示/グラフ→docs→将来) ③各フェーズの<b>検証ステップ</b>(偽完了報告の再発防止) ④既存資産の扱い(server skeleton・孤立UsageChart) ⑤不正確な<code>STATUS.md</code>の是正。`,
+  },
+  {
+    n:38, model:"sonnet", phase:"hypothesis",
+    title:"5フェーズ＋将来枠で組む",
+    body:`Phase0=中継サーバ完成・install・<code>/health</code><code>/api/usage</code>検証 / Phase1=Expo雛形＋設定画面＋日次表示(MVP) / Phase2=月次・source切替・pull-to-refresh・棒グラフ(UsageChart流用) / Phase3=Web開発フロー(<code>ENABLE_CORS</code>)＋docs / 将来=Tailscale外出先・session/blocks・累積折れ線・複数PC。各フェーズ末で必ず現物確認、を計画に明記する。`,
+  },
+  {
+    n:39, model:"opus", phase:"branch",
+    title:"実装の起点を選ぶ",
+    body:`ゼロから作り直すか、現存資産を土台にするか。`,
+    branch:[
+      {chosen:true,  label:"現存資産を土台にする", note:"採用。server/ 基本版(4ファイル)は設計が妥当→install＋信頼性要素(認証/エラー分離/フェイルセーフ)を入れて完成。UsageChart.tsx はPhase2で流用。秘密ガード(.gitignore/.env.example/local/)も整備済みで再利用。"},
+      {chosen:false, label:"全部ゼロから", note:"却下。既存skeletonは健全で捨てる理由がない。作り直しは時間の無駄。"},
+    ],
+  },
+  {
+    n:40, model:"sonnet", phase:"evaluate",
+    title:"各フェーズの落とし穴を先に潰す",
+    body:`偽完了の再発防止=各ステップ後に <code>ls</code>/<code>git status</code>/<code>grep</code> で現物確認してから次へ、<code>npm install</code> は <code>node_modules</code> 実在確認。Phase1: <code>create-expo-app</code> の埋め込み <code>.git</code> を除去。パッケージ追加後は <code>expo start -c</code>。実機接続は Windows FW でポート4000受信Allow(<code>-Profile Any</code>)。<code>baseUrl</code> は web=localhost/実機=LAN IP。<code>.env</code> は私が触らずユーザー設定。`,
+  },
+  {
+    n:41, model:"haiku", phase:"verify",
+    title:"フェーズ別の検証観点",
+    body:`P0=server起動し <code>/health</code> 200・誤トークン401・実データJSON取得 / P1=<code>tsc --noEmit</code>＋<code>expo export</code> バンドル成功＋Web目視 / P2=グラフ表示・切替・更新の目視 / P3=<code>ENABLE_CORS=true</code> でWeb取得可・docsの手順再現。重要変更後に Codex <code>--sandbox read-only</code> 第三者レビュー。コミットは <code>git log</code> で実在確認してから報告。`,
+  },
+  {
+    n:42, model:"opus", phase:"conclude",
+    title:"結論:B版PROJECT_PLANを5フェーズで確定",
+    body:`採用＝『現存資産を土台に、Phase0(中継サーバ完成・検証)→P1(Expo雛形＋日次MVP)→P2(月次/切替/グラフ)→P3(Web開発フロー＋docs)→将来(Tailscale等)』。各フェーズに検証を内蔵し、偽完了を構造的に防ぐ。<code>PROJECT_PLAN.md</code> をA版からB版へ全面改訂し、乖離した <code>STATUS.md</code> を実態(実装着手前)へ是正する。次アクション=ドキュメント書き直し→現物確認→コミット可否をユーザーに確認。`,
+  },
   // CARDS_END
 ];
 
