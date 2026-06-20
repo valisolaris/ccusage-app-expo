@@ -6,12 +6,18 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { execa } from 'execa';
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
 
 const PORT = Number(process.env.PORT ?? 4000);
 const API_TOKEN = (process.env.API_TOKEN ?? '').trim();
 const ENABLE_CORS = process.env.ENABLE_CORS === 'true';
+
+// 起動ディレクトリに依存せず必ず server/ 直下の node_modules/.bin/ccusage を解決するため、
+// このファイル位置から server ルート(= src の親)を求めて execa の cwd に固定する。
+const SERVER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // 事故防止フェイルセーフ:
 //   API_TOKEN 未設定 → 127.0.0.1(同一PCのみ)。無認証のまま LAN へ公開しない。
@@ -24,8 +30,11 @@ const VALID_PERIODS = new Set(['daily', 'weekly', 'monthly', 'session', 'blocks'
 const DATE_RE = /^\d{8}$/; // YYYYMMDD のみ許可(引数インジェクション/誤入力対策)
 
 // 同一クエリの連打を吸収する軽いキャッシュ(ccusage は毎回フルスキャンで重め)。
+// 無制限に溜めないよう期限切れ掃除＋件数上限を設ける。
 const CACHE_TTL_MS = 60_000;
-const cache = new Map(); // key -> { at, payload }
+const CACHE_MAX = 64;
+const cache = new Map();    // key -> { at, payload }(挿入順=古い順)
+const inflight = new Map(); // key -> Promise<payload>(進行中の ccusage 実行を合流)
 
 const app = new Hono();
 
@@ -36,23 +45,22 @@ app.use('*', logger());
 // スマホ実機(Expo Go)は同一オリジン扱いで不要。
 if (ENABLE_CORS) app.use('*', cors());
 
-// タイミング安全なトークン比較。長さが違っても一定の比較コストを払い、true は返さない。
+// タイミング安全なトークン比較。両者を固定長(32B)の SHA-256 ダイジェストにしてから
+// timingSafeEqual することで、長さの違いによる早期 return リークも無くす。
 function tokenMatches(provided) {
-  const a = Buffer.from(provided);
-  const b = Buffer.from(API_TOKEN);
-  if (a.length !== b.length) {
-    timingSafeEqual(b, b); // 早期 return での長さリークを避けるためのダミー比較
-    return false;
-  }
+  const a = createHash('sha256').update(provided).digest();
+  const b = createHash('sha256').update(API_TOKEN).digest();
   return timingSafeEqual(a, b);
 }
 
 // 認証: /health 以外は Bearer トークン必須。API_TOKEN 未設定なら素通し(localhost のみ bind 済み)。
+// スキーム名 "Bearer" は RFC7235 上 case-insensitive。
 app.use('*', async (c, next) => {
   if (c.req.path === '/health') return next();
   if (!API_TOKEN) return next();
   const auth = c.req.header('Authorization') ?? '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const m = /^Bearer\s+(.+)$/i.exec(auth);
+  const token = m ? m[1].trim() : '';
   if (!token || !tokenMatches(token)) return c.json({ error: 'unauthorized' }, 401);
   return next();
 });
@@ -81,6 +89,43 @@ function statusForExecError(err) {
   return 500;
 }
 
+// キャッシュ取得(期限切れは破棄)。
+function getCached(key) {
+  const hit = cache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at < CACHE_TTL_MS) return hit.payload;
+  cache.delete(key); // 期限切れは掃除
+  return null;
+}
+
+// キャッシュ保存(期限切れ掃除＋上限超過時に古いものから捨てる)。
+function setCached(key, payload) {
+  cache.set(key, { at: Date.now(), payload });
+  if (cache.size > CACHE_MAX) {
+    const now = Date.now();
+    for (const [k, v] of cache) if (now - v.at >= CACHE_TTL_MS) cache.delete(k);
+    while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value); // Map は挿入順=古い順
+  }
+}
+
+// 実際に ccusage を1回叩いて payload を作る。JSON parse 失敗は isParseError タグ付きで投げる。
+async function runUsage(source, period, since, until) {
+  const args = source === 'claude' ? [period, '--json'] : [source, period, '--json'];
+  if (since) args.push('--since', since);
+  if (until) args.push('--until', until);
+  // preferLocal + cwd=SERVER_ROOT: 起動場所に依らず server/node_modules/.bin の ccusage(.cmd) を使う。
+  const { stdout } = await execa('ccusage', args, { preferLocal: true, cwd: SERVER_ROOT, timeout: 60_000 });
+  let data;
+  try {
+    data = JSON.parse(extractJson(stdout));
+  } catch (e) {
+    const err = new Error(String(e?.message ?? e));
+    err.isParseError = true;
+    throw err;
+  }
+  return { source, period, fetchedAt: new Date().toISOString(), data };
+}
+
 // GET /api/usage?source=claude&period=daily[&since=YYYYMMDD&until=YYYYMMDD]
 app.get('/api/usage', async (c) => {
   const source = c.req.query('source') ?? 'claude';
@@ -94,38 +139,30 @@ app.get('/api/usage', async (c) => {
   if (until !== undefined && !DATE_RE.test(until)) return c.json({ error: 'until must be YYYYMMDD' }, 400);
 
   const cacheKey = JSON.stringify({ source, period, since, until });
-  const hit = cache.get(cacheKey);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-    return c.json({ ...hit.payload, cached: true });
-  }
 
-  // claude は実績のある `ccusage daily` 形式、それ以外はマルチソース形式 `ccusage codex daily`
-  const args = source === 'claude' ? [period, '--json'] : [source, period, '--json'];
-  if (since) args.push('--since', since);
-  if (until) args.push('--until', until);
+  const cached = getCached(cacheKey);
+  if (cached) return c.json({ ...cached, cached: true });
 
-  // preferLocal: node_modules/.bin の ccusage を解決(Windows の .cmd も吸収)。毎回 npx しないので速い。
-  let stdout;
   try {
-    const res = await execa('ccusage', args, { preferLocal: true, timeout: 60_000 });
-    stdout = res.stdout;
+    // 同一キーの実行が進行中ならそれに合流(ccusage の多重起動を防ぐ)。
+    let promise = inflight.get(cacheKey);
+    if (!promise) {
+      promise = runUsage(source, period, since, until);
+      inflight.set(cacheKey, promise);
+      promise.then(
+        (payload) => setCached(cacheKey, payload),
+        () => {}, // 失敗はキャッシュしない(下の await で各リクエストが受け取る)
+      ).finally(() => inflight.delete(cacheKey));
+    }
+    return c.json(await promise);
   } catch (err) {
+    if (err?.isParseError) {
+      // 出力はあるが JSON にならない → 502 Bad Gateway(上流の応答が壊れている)。
+      return c.json({ error: 'ccusage output was not valid JSON', detail: err.message }, 502);
+    }
     const detail = String(err?.shortMessage ?? err?.message ?? err);
     return c.json({ error: 'ccusage failed', detail }, statusForExecError(err));
   }
-
-  // 出力はあるが JSON にならない → 502 Bad Gateway(上流の応答が壊れている)。
-  let data;
-  try {
-    data = JSON.parse(extractJson(stdout));
-  } catch (err) {
-    const detail = String(err?.message ?? err);
-    return c.json({ error: 'ccusage output was not valid JSON', detail }, 502);
-  }
-
-  const payload = { source, period, fetchedAt: new Date().toISOString(), data };
-  cache.set(cacheKey, { at: Date.now(), payload });
-  return c.json(payload);
 });
 
 // 起動時に LAN URL を表示(スマホから叩くべきURLが一目で分かるように)。
