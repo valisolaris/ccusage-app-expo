@@ -87,13 +87,25 @@
   .olabel{font-weight:700;color:var(--ink)}
   .opt em{font-style:normal;color:var(--ink-dim);flex:1 1 100%;font-size:12px}
 
-  /* run separator (archive) */
-  .runsep{display:flex;align-items:center;gap:12px;margin:30px 0 4px}
-  .runsep:first-child{margin-top:4px}
-  .runsep .ln{flex:0 0 30px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--haiku),var(--sonnet),var(--opus))}
-  .runsep .lab{display:flex;flex-wrap:wrap;align-items:baseline;gap:9px}
-  .runsep .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-faint);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
-  .runsep .q{font-weight:800;font-size:14.5px;background:linear-gradient(90deg,var(--haiku),var(--sonnet),var(--opus));-webkit-background-clip:text;background-clip:text;color:transparent}
+  /* run (collapsible archive section) */
+  .run{margin:0}
+  .runhead{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;
+    padding:9px 12px;margin:20px 0 2px;border:1px solid var(--line);border-radius:11px;
+    background:linear-gradient(180deg,#0f1724,#0b1018);transition:border-color .16s}
+  .runhead::-webkit-details-marker{display:none}
+  .runhead::marker{content:""}
+  .runhead:hover{border-color:#314056}
+  .run[open] > .runhead{margin-bottom:8px;border-color:#314056}
+  .runhead .chev{flex:0 0 auto;width:7px;height:7px;transform:rotate(-45deg);transition:transform .18s;
+    border-right:2px solid var(--ink-dim);border-bottom:2px solid var(--ink-dim)}
+  .run[open] > .runhead .chev{transform:rotate(45deg)}
+  .runhead .tag{flex:0 0 auto;font-family:var(--mono);font-size:10.5px;letter-spacing:1px;text-transform:uppercase;
+    color:var(--ink-faint);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+  .runhead .q{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-weight:800;font-size:13.5px;color:var(--ink)}
+  .runhead .cn{flex:0 0 auto;font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+  .run[open] > .runhead .cn{color:var(--ink-dim)}
+  .run-body{padding-top:2px}
 
   footer{margin-top:30px;text-align:center;color:var(--ink-faint);font-size:11.5px}
 </style>
@@ -212,17 +224,45 @@ const BLOCKS = [
     title:"結論:アーカイブ式 × フォルダ集約 × remote無しコミット",
     body:`採用＝『<code>divider</code> 区切りで全クエリを蓄積 → 3 HTML を <code>thinking-dashboard/</code> へ集約 → <code>git init</code> し remote 無しで初回コミット(push 不能)』。連動して、自動追記フックを<b>アーカイブ方式</b>(既存ランを消さず末尾に Run を追加)かつ<b>新パス</b>(<code>thinking-dashboard/</code>)へ更新する。これで『解いたクエリの思考が積み上がる単一アーカイブ』が、セッションを跨いで自動更新される。`,
   },
+  {divider:true, tag:"Run 3", q:"古いRunを折りたたみ、Runヘッダー(Run番号＋Run名)クリックで開閉できるようにする"},
+  {
+    n:13, model:"opus", phase:"decompose",
+    title:"折りたたみ要件を分解する",
+    body:`アーカイブが伸びるほど縦長で見づらい。要件は ①古い Run は<b>畳む</b>・最新だけ展開 ②各 Run のヘッダーに識別子(<code>Run 番号</code>＋クエリ名)を出す ③ヘッダー<b>クリックで開閉</b>。論点は『依存を増やさず開閉する手段』『長いクエリ名をどう収めるか』『最新を自動展開しつつ最新カードの発光/スクロールを壊さないか』。`,
+  },
+  {
+    n:14, model:"sonnet", phase:"hypothesis",
+    title:"ネイティブ details/summary でグループ化",
+    body:`<code>render()</code> で <code>BLOCKS</code> を divider ごとにグループ化し、各ランを <code>&lt;details class="run"&gt;</code> で包む。ヘッダーは <code>&lt;summary class="runhead"&gt;</code>＝シェブロン＋<code>Run N</code> タグ＋クエリ名＋枚数。最新グループにだけ <code>open</code> 属性を付け、他は閉じる。<code>&lt;details&gt;</code> はブラウザ標準でクリック開閉・キーボード操作に対応するので JS は不要。`,
+  },
+  {
+    n:15, model:"opus", phase:"branch",
+    title:"トグルの実装手段を選ぶ",
+    body:`開閉をどう実装するかが分岐点。`,
+    branch:[
+      {chosen:true,  label:"A. ネイティブ details/summary", note:"採用。JS ゼロでトグル/フォーカス/アクセシビリティが付いてくる。状態は DOM が保持し、単体HTML・オフライン方針とも相性が良い。"},
+      {chosen:false, label:"B. 自前 JS でクラス開閉", note:"細かい演出は効くが、トグル/キーボード対応/状態管理を自前で書く負債が増える。今回の要件には過剰。"},
+    ],
+  },
+  {
+    n:16, model:"sonnet", phase:"evaluate",
+    title:"副作用を潰す",
+    body:`長いクエリ名は <code>white-space:nowrap; overflow:hidden; text-overflow:ellipsis</code> で1行省略し、全文は <code>summary</code> の <code>title</code>(ツールチップ)で見せる。発光/スクロールは開いた最新ランに限定(<code>scrollIntoView</code> 対象を最後の <code>details.run</code> へ、最新カードの glow は開グループ内の <code>:last-child</code> だけ可視)。<code>play()</code> は <code>details.run[open] .card</code> のみ対象にして、畳んだランを空送りしない。<code>cardHTML</code> の divider 分岐は不要化。`,
+  },
+  {
+    n:17, model:"haiku", phase:"verify",
+    title:"検証方針(折りたたみ)",
+    body:`①node で JS 構文チェック ②生成 HTML 文字列で <code>&lt;details class="run"</code> の数＝ラン数(3)、<code>open</code> 属性が<b>最後の1つだけ</b>に付くこと、各 <code>summary</code> に <code>tag</code>/クエリ名/<code>枚</code>が出ることを確認 ③カード総数の整合(18)。レンダリングは <code>node</code> で関数本体を評価し、ダミー DOM で <code>render()</code> 出力を組み立てて文字列検査する。`,
+  },
+  {
+    n:18, model:"opus", phase:"conclude",
+    title:"結論:details/summary で Run 折りたたみ",
+    body:`採用＝『divider ごとに <code>&lt;details class="run"&gt;</code> でグループ化し、ヘッダー <code>&lt;summary&gt;</code> に Run番号＋クエリ名(1行省略＋<code>title</code> 全文)＋枚数＋シェブロン。最新ランだけ <code>open</code>、古い Run は畳む。クリック/キーボードで開閉』。JS 依存ゼロでアクセシブル、単体HTML方針も維持。これ以降アーカイブが伸びても、既定で最新だけ開き、過去は見たい時にクリックで展開できる。`,
+  },
   // CARDS_END
 ];
 
 function cardHTML(b){
-  if(b.divider){
-    return `
-    <div class="runsep">
-      <div class="ln"></div>
-      <div class="lab"><span class="tag">${b.tag||""}</span><span class="q">${b.q||""}</span></div>
-    </div>`;
-  }
   const m = MODELS[b.model];
   let branch = "";
   if(b.branch){
@@ -252,12 +292,35 @@ function cardHTML(b){
 
 let playing = false, timer = null;
 
+function runHeaderHTML(d, count){
+  const q = (d.q || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  return `<summary class="runhead" title="${q}">`+
+    `<span class="chev"></span>`+
+    `<span class="tag">${d.tag||"Run"}</span>`+
+    `<span class="q">${q}</span>`+
+    `<span class="cn">${count}枚</span>`+
+  `</summary>`;
+}
+
 function render(){
   const tl = document.getElementById("timeline");
-  tl.innerHTML = BLOCKS.map(cardHTML).join("");
+  // divider ごとにグループ化し、折りたたみセクション(details)にする
+  const groups = [];
+  let cur = null;
+  BLOCKS.forEach(b => {
+    if(b.divider){ cur = {d:b, cards:[]}; groups.push(cur); }
+    else { if(!cur){ cur = {d:null, cards:[]}; groups.push(cur); } cur.cards.push(b); }
+  });
+  const lastG = groups.length - 1;
+  tl.innerHTML = groups.map((g, gi) => {
+    const body = g.cards.map(cardHTML).join("");
+    if(!g.d) return body; // divider 前の素カード(通常は無し)
+    const open = gi === lastG ? " open" : "";          // 最新ランだけ開く
+    return `<details class="run"${open}>${runHeaderHTML(g.d, g.cards.length)}<div class="run-body">${body}</div></details>`;
+  }).join("");
+
   const cards = BLOCKS.filter(b => !b.divider);
   const runs  = BLOCKS.filter(b => b.divider).length;
-  // 最新ラン(最後の divider 以降)の進捗で状態とバーを出す
   let li = -1; BLOCKS.forEach((b,i) => { if(b.divider) li = i; });
   const latest = BLOCKS.slice(li + 1).filter(b => !b.divider);
   const done = latest.some(b => b.phase === "conclude");
@@ -268,14 +331,15 @@ function render(){
   document.getElementById("count").textContent = runs + " クエリ / " + cards.length + " カード";
   document.getElementById("fcount").textContent = "（" + runs + " ラン・" + cards.length + " カード）";
   if(!playing){
-    const last = tl.querySelector(".card:last-child");
-    if(last) last.scrollIntoView({behavior:"smooth", block:"center"});
+    const els = tl.querySelectorAll("details.run");
+    const lastRun = els[els.length - 1];
+    if(lastRun) lastRun.scrollIntoView({behavior:"smooth", block:"start"});
   }
 }
 
 function play(){
   reset();
-  const cards = [...document.querySelectorAll(".card")];
+  const cards = [...document.querySelectorAll("details.run[open] .card")];
   if(!cards.length) return;
   playing = true;
   cards.forEach(c => c.classList.add("pre"));
