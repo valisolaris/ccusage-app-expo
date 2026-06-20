@@ -43,11 +43,12 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 
 各フェーズの完了条件(✓)を満たし、現物を確認してから次へ。
 
-### Phase 0: 中継サーバを完成・検証 ← まずここ
-- [ ] `server/` で `npm install` → **`node_modules` の実在を確認**
-- [ ] `server/src/index.js` を完成版に:Bearer 認証 / `crypto.timingSafeEqual` / `API_TOKEN` 未設定なら localhost のみ bind / `since`・`until` を `^\d{8}$` 検証 / エラーの HTTP ステータス分離(ENOENT→503, timeout→504, parse→502)/ 60秒キャッシュ / `hono/logger` + 起動時 LAN URL 表示 / `ENABLE_CORS` オプトイン
-- [ ] ユーザーが `server/.env` を作成し `API_TOKEN` を設定(※AIは `.env` を読まない/触らない)
-- ✓ 検証: 起動 → `curl /health` が 200 / 誤トークンで 401 / `GET /api/usage?source=claude&period=daily` が**実データ JSON**
+### Phase 0: 中継サーバを完成・検証 ✅ 完了(2026-06-20 検証済み)
+- [x] `server/` で `npm install` → **`node_modules` 実在確認**(26 dirs / `node_modules/.bin/ccusage{,.cmd,.ps1}` 在)
+- [x] `server/src/index.js` を完成版に:Bearer 認証 / `crypto.timingSafeEqual`(長さ差ダミー比較つき)/ `API_TOKEN` 未設定なら **127.0.0.1 のみ** bind・設定で **0.0.0.0** / `since`・`until` を `^\d{8}$` 検証 / エラーの HTTP ステータス分離(execa ENOENT→503, timeout→504 / JSON parse→502)/ 60秒キャッシュ / `hono/logger` + 起動時 LAN URL 表示 / `ENABLE_CORS` オプトイン
+- [x] `.env.example`・`README.md` をフェイルセーフ挙動に合わせて更新(ユーザー実施・未コミット)
+- [ ] ユーザーが `server/.env` に**本物の `API_TOKEN`**(長いランダム文字列)を設定(※AIは `.env` を読まない/触らない。`.env` 実体は作成済み)
+- ✓ 検証結果(テスト用トークンで一時起動・`.env` 不使用):`/health`→200 / 未トークン→401 / 誤トークン→401 / 正トークン→**実データ JSON(daily 23日分)** / `period=hourly`→400 / `since=2026-06-01`→400。キャッシュ実証(初回7s→2回目1ms)。未設定起動は **127.0.0.1 のみ待受でLANから接続拒否**を確認。
 
 ### Phase 1: Expo 雛形 + 最小表示(MVP)
 - [ ] `create-expo-app app --template blank-typescript` → **`app/.git` を除去**(埋め込みリポ対策)
@@ -77,7 +78,7 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 
 ## 5. Windows 環境のハマりどころ
 - スマホから繋がらない → **ファイアウォールでポート4000の受信 Allow**(`New-NetFirewallRule ... -Profile Any`)。ブロック削除だけでは不可。
-- `baseUrl` の使い分け:**web=`http://localhost:4000` / 実機=`http://<PCのIP>:4000`**(この環境では `192.168.0.7`、Wi-Fiは未接続で有線)。
+- `baseUrl` の使い分け:**web=`http://localhost:4000` / 実機=`http://<PCのIP>:4000`**(2026-06-20 時点で `192.168.3.12`。サーバ起動時ログに LAN URL を表示するのでそれを使う。IPは環境で変わる)。
 - パッケージ追加後は `expo start -c`(Metro キャッシュ)。
 - Bash でのコミットは here-string を使わない(`git commit -m "..."` か `-F <file>`)。
 
@@ -104,3 +105,4 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-18: 仕様の初版(当初はA案=Web直読み)。
 - 2026-06-20: ツール出力破損により「完成」と誤報告した経緯を発見・是正。実態は実装着手前と確認。
 - 2026-06-20: 「PCオフでもスマホで見たい」要件を検討 → クラウド必須と判明したが、ユーザーは**クラウド不使用・PC起動前提**を選択。**アーキテクチャを B案(中継サーバ + Expoビューア)に確定**。本計画書を B版へ全面改訂。
+- 2026-06-20: **Phase 0 完了**。`server/` を `npm install`、`index.js` を信頼性版(timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー分離 / 60秒キャッシュ / logger / LAN URL 表示 / CORSオプトイン)に書き換え、テスト用トークンで全検証を PASS(実データ daily 23日分取得・キャッシュ実証・フェイルセーフ127.0.0.1のLAN拒否確認)。次は Phase 1(Expo 雛形)。

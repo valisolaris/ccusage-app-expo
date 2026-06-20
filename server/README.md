@@ -14,7 +14,8 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 npm start
 ```
 
-起動すると `http://0.0.0.0:4000` で待ち受ける(LAN 内の他端末から見える)。
+`API_TOKEN` を設定すると `http://0.0.0.0:4000` で待ち受ける(LAN 内の他端末から見える)。
+`API_TOKEN` 未設定のときは事故防止のため `http://127.0.0.1:4000`(同一PCのみ)で待ち受ける。
 
 ## エンドポイント
 
