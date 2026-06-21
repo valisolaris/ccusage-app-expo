@@ -56,10 +56,13 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - [x] 実装: `types.ts` `theme.ts` `format.ts` `storage.ts`(Web は SecureStore→AsyncStorage フォールバック)`api.ts`(AbortController タイムアウト/中断区別)/ `SettingsScreen`(URL+トークン)/ `UsageScreen`(合計+日次・コスト相対バー)/ `App.tsx`(自前タブ)。UI は frontend-design で計器盤化。
 - ✓ 検証(2026-06-21): `tsc --noEmit` 0 / `expo export --platform web` 成功 / テスト用トークンで中継サーバ一時起動+静的サーブ → ブラウザで実データ日次表示($876.96 / 23日)を確認。コードレビュー済(重大0/軽微3→2修正)。
 
-### Phase 2: 表示の作り込み + グラフ
-- [ ] 月次タブ / source 切替(claude⇔codex)/ pull-to-refresh
-- [ ] **既存 `UsageChart.tsx` を流用**して棒グラフ統合(`react-native-gifted-charts` + `react-native-svg`)
-- ✓ 検証: `tsc` / パッケージ追加後は `expo start -c` / グラフ表示・切替・更新を目視
+### Phase 2: 表示の作り込み + グラフ ✅ 実装・目視検証 完了(2026-06-21)
+- [x] 期間切替 daily⇔monthly / source 切替(claude⇔codex)。`source`/`period` を `UsageScreen` 内 state にし `queryKey:['usage',baseUrl,token,source,period]` に織り込み(切替=自動再取得・軸ごとにキャッシュ)。ローディング/エラー中もセレクタ常時表示。pull-to-refresh は Phase 1 で実装済み。source は **claude/codex の2つ**に確定(opencode は未使用のため除外)
+- [x] **既存 `UsageChart.tsx` を流用**して棒グラフ統合(`react-native-gifted-charts` + `react-native-svg`)。`theme.ts` の後方互換キーを本キー(amber/cyan/line)へ一本化。`UsageChart` は `React.memo` 化(vercel観点)
+- [x] **グラフ依存の罠**: gifted-charts は**読込時に無条件でグラデーション系を probe** = `expo-linear-gradient` が**必須ピア**(無いと描画前にツリーが落ちて真っ白)。さらにネイティブの解決失敗を防ぐため `app/metro.config.js` で `react-native-linear-gradient`→`expo-linear-gradient` をエイリアス(Codex High 指摘の根本解決)
+- [x] **デザイン**(`frontend-design`): コンソール風セグメント(mono大文字＋アンバー下線=下部タブと同意匠)＋計器ゲージ風グラフ(アンバー棒+グラデーション/破線グリッド/コンパクト軸 `$1.0k`)。空状態(`● NO DATA`)/ codex 失敗時のエラー状態も整備
+- ✓ 検証(2026-06-21): `tsc --noEmit` 0 / `expo export --platform web --clear` 成功 / テストトークンで中継一時起動(PORT4090)し **実データで daily(23日 $899)・monthly(2ヶ月 `$1.0k`軸)・グラフ・source/period 切替・cached 復帰を目視、コンソールエラー0**(screenshots/phase2-08/09)。codex は `ccusage codex` が 500=ログ未保有でエラー状態(切替で復帰可)
+- ✓ レビュー: **三者実施済**。`vercel-react-best-practices`→`UsageChart` memo化。Codex(read-only)→High(gradient/Metroエイリアス)・Med(FlatList `key` で切替時スクロール是正)・Low(`baseUrl` 正規化で queryKey cache 分裂解消)を反映、`fmtCostCompact` の符号は非負ドメインのため見送り
 
 ### Phase 3: Web 開発フロー + ドキュメント
 - [ ] `ENABLE_CORS=true` での Web 確認手順を整備(QR不要の開発)
@@ -73,7 +76,8 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 ## 4. 実装オーケストレーション方針
 - 並列可能なタスクはエージェントで**並列実行**。
 - モデル適材適所:`haiku`=軽い調査/`sonnet`=標準実装/`opus`=設計・難所。
-- **二段レビュー**:Claude のレビュー + **Codex 第三者レビュー**(`codex exec --sandbox read-only`、stdin は `< /dev/null`)。
+- **デザイン**:UI を新規作成・刷新するときは `frontend-design` スキルを用いて意匠を決める(テンプレ然としない計器盤UIの一貫性を保つ)。Phase 1 で導入した「消費メーター/計器盤」(mono 数値・アンバー/シアン2軸)を基準に拡張する。
+- **二段(三者)レビュー**:Claude のレビュー + **Codex 第三者レビュー**(`codex exec --sandbox read-only`、stdin は `< /dev/null`) + **`vercel-react-best-practices` スキル**で React/RN の性能・実装観点(不要な再レンダ/メモ化/`keyExtractor`/状態リフトの妥当性/データ取得パターン)を点検する。`/code-review` 実行時はこの3観点を回す。
 - **各ステップ後に現物確認**(`ls`/`git status`/`grep`)。**コミットは `git log` で実在確認してから報告**(偽完了の再発防止)。
 
 ## 5. Windows 環境のハマりどころ

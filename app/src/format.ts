@@ -11,6 +11,13 @@ export function fmtCost(n: number): string {
   return `${neg ? '-' : ''}$${withCommas(int)}.${dec}`;
 }
 
+// グラフのY軸など、桁を詰めたいコスト表示。"$1.2k" / "$234"
+export function fmtCostCompact(n: number): string {
+  const v = isFinite(n) ? Math.abs(n) : 0;
+  if (v >= 1000) return '$' + (v / 1000).toFixed(1) + 'k';
+  return '$' + Math.round(v);
+}
+
 export function fmtTokens(n: number): string {
   const v = isFinite(n) ? n : 0;
   if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';

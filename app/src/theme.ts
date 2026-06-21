@@ -25,14 +25,4 @@ export const theme = {
   danger: '#f6786b',
   radius: 14,
   mono,
-
-  // --- 後方互換(UsageChart.tsx が参照。Phase 2 で再整理する) ---
-  card: '#10141d',
-  border: '#212838',
-  text: '#e9edf6',
-  textDim: '#8b95a8',
-  textFaint: '#566074',
-  accent: '#f5b14c',
-  accentSoft: '#3a2e16',
-  cost: '#f5b14c',
 };

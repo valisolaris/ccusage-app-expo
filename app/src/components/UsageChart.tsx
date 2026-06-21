@@ -1,12 +1,12 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BarChart } from 'react-native-gifted-charts';
-import { fmtCost } from '../format';
+import { fmtCostCompact } from '../format';
 import { theme } from '../theme';
 import type { Period, UsageRow } from '../types';
 
 interface Props {
-  rows: UsageRow[];
+  rows: UsageRow[]; // 時系列昇順(古い→新しい)。最新が右に来る
   period: Extract<Period, 'daily' | 'monthly'>;
 }
 
@@ -20,13 +20,14 @@ function shortLabel(row: UsageRow, period: Props['period']): string {
   return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : (row.date ?? '');
 }
 
-export function UsageChart({ rows, period }: Props) {
+// rows は呼び出し側で useMemo 済み(安定参照)。クエリ状態(isRefetching/cached)の
+// トグルで親が再描画しても、本チャート(最も重い BarChart)の再計算/再描画を避ける。
+function UsageChartBase({ rows, period }: Props) {
   const data = useMemo(
     () =>
       rows.map((r) => ({
         value: r.totalCost ?? 0,
         label: shortLabel(r, period),
-        frontColor: theme.cost,
       })),
     [rows, period],
   );
@@ -35,42 +36,52 @@ export function UsageChart({ rows, period }: Props) {
 
   if (rows.length === 0) return null;
 
+  // 日次は本数が多いので細め、月次は太めに。盤面に溶け込むよう枠は付けない。
+  const dense = period === 'daily';
+
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>コスト推移</Text>
+      <Text style={styles.caption}>COST TREND</Text>
       <BarChart
         data={data}
-        height={180}
-        barWidth={22}
-        spacing={16}
-        initialSpacing={12}
-        barBorderRadius={4}
-        frontColor={theme.cost}
+        height={150}
+        barWidth={dense ? 9 : 26}
+        spacing={dense ? 7 : 18}
+        initialSpacing={10}
+        endSpacing={8}
+        barBorderTopLeftRadius={3}
+        barBorderTopRightRadius={3}
+        frontColor={theme.amber}
+        gradientColor={theme.amberSoft}
+        showGradient
         yAxisThickness={0}
         xAxisThickness={0}
-        noOfSections={4}
+        noOfSections={3}
         maxValue={maxCost > 0 ? maxCost * 1.15 : 1}
         yAxisTextStyle={styles.axis}
         xAxisLabelTextStyle={styles.axis}
-        formatYLabel={(v: string) => fmtCost(Number(v))}
-        rulesColor={theme.border}
-        rulesType="solid"
-        isAnimated
+        formatYLabel={(v: string) => fmtCostCompact(Number(v))}
+        rulesColor={theme.line}
+        rulesType="dashed"
+        dashWidth={3}
+        dashGap={4}
+        scrollToEnd
+        disableScroll={!dense}
       />
     </View>
   );
 }
 
+export const UsageChart = memo(UsageChartBase);
+
 const styles = StyleSheet.create({
-  wrap: {
-    backgroundColor: theme.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.border,
-    padding: 16,
-    marginHorizontal: 20,
+  wrap: { paddingTop: 6, paddingBottom: 10 },
+  caption: {
+    color: theme.inkFaint,
+    fontFamily: theme.mono,
+    fontSize: 10,
+    letterSpacing: 1.5,
     marginBottom: 12,
   },
-  title: { color: theme.textDim, fontSize: 12, marginBottom: 12 },
-  axis: { color: theme.textDim, fontSize: 10 },
+  axis: { color: theme.inkFaint, fontFamily: theme.mono, fontSize: 9.5 },
 });

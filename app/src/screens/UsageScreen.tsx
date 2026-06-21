@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   View,
@@ -13,6 +13,8 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchUsage, ApiError } from '../api';
 import { fmtCost, fmtTokens, fmtPeriodLabel, fmtTime, shortModel } from '../format';
 import { theme } from '../theme';
+import { Segmented } from '../components/Segmented';
+import { UsageChart } from '../components/UsageChart';
 import type { Settings, UsageRow } from '../types';
 
 interface Props {
@@ -20,32 +22,40 @@ interface Props {
   onGoSettings: () => void;
 }
 
+type SourceSel = 'claude' | 'codex';
+type PeriodSel = 'daily' | 'monthly';
+
+const SOURCES: { value: SourceSel; label: string }[] = [
+  { value: 'claude', label: 'CLAUDE' },
+  { value: 'codex', label: 'CODEX' },
+];
+const PERIODS: { value: PeriodSel; label: string }[] = [
+  { value: 'daily', label: 'DAILY' },
+  { value: 'monthly', label: 'MONTHLY' },
+];
+
 function Center({ children }: { children: ReactNode }) {
   return <View style={styles.center}>{children}</View>;
 }
 
 export function UsageScreen({ settings, onGoSettings }: Props) {
-  const enabled = settings.baseUrl.trim().length > 0;
+  // queryKey と fetch で同じ正規化 URL を使い、末尾スラッシュ違い等で cache が分裂しないようにする。
+  const baseUrl = settings.baseUrl.trim().replace(/\/+$/, '');
+  const enabled = baseUrl.length > 0;
+  const [source, setSource] = useState<SourceSel>('claude');
+  const [period, setPeriod] = useState<PeriodSel>('daily');
 
   const q = useQuery({
-    queryKey: ['usage', settings.baseUrl, settings.token, 'claude', 'daily'],
+    queryKey: ['usage', baseUrl, settings.token, source, period],
     queryFn: ({ signal }) =>
-      fetchUsage({
-        baseUrl: settings.baseUrl,
-        token: settings.token,
-        source: 'claude',
-        period: 'daily',
-        signal,
-      }),
+      fetchUsage({ baseUrl, token: settings.token, source, period, signal }),
     enabled,
   });
 
-  const rows = useMemo<UsageRow[]>(() => {
-    const daily = q.data?.data.daily ?? [];
-    return [...daily].reverse(); // 新しい日付を上に
-  }, [q.data]);
-
-  // 行内コストバーの基準(期間内の最大コスト)。signature 要素。
+  // 期間で配列キーが変わる(daily/monthly)。グラフは昇順、リストは新しい順。
+  const series = useMemo<UsageRow[]>(() => q.data?.data[period] ?? [], [q.data, period]);
+  const rows = useMemo<UsageRow[]>(() => [...series].reverse(), [series]);
+  // 行内コストバーの基準(期間内の最大コスト)。
   const maxCost = useMemo(() => rows.reduce((m, r) => Math.max(m, r.totalCost || 0), 0) || 1, [rows]);
 
   if (!enabled) {
@@ -60,93 +70,110 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
     );
   }
 
-  if (q.isLoading) {
-    return (
-      <Center>
-        <ActivityIndicator color={theme.amber} />
-        <Text style={styles.centerDim}>fetching usage…</Text>
-      </Center>
-    );
-  }
-
-  if (q.isError) {
-    const e = q.error as ApiError;
-    return (
-      <Center>
-        <Text style={styles.eyebrowErr}>● REQUEST FAILED</Text>
-        <Text style={styles.centerMsg}>{e?.message ?? '不明なエラー'}</Text>
-        <View style={styles.ctaRow}>
-          <Pressable style={styles.cta} onPress={() => q.refetch()}>
-            <Text style={styles.ctaText}>再試行</Text>
-          </Pressable>
-          <Pressable style={[styles.cta, styles.ctaGhost]} onPress={onGoSettings}>
-            <Text style={styles.ctaGhostText}>設定</Text>
-          </Pressable>
-        </View>
-      </Center>
-    );
-  }
-
   const totals = q.data?.data.totals;
+  const unit = period === 'monthly' ? 'months' : 'days';
 
   return (
-    <FlatList
-      style={styles.screen}
-      data={rows}
-      keyExtractor={(r, i) => r.date ?? r.month ?? String(i)}
-      refreshControl={
-        <RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor={theme.amber} />
-      }
-      contentContainerStyle={rows.length === 0 ? styles.emptyContent : styles.listContent}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>● CCUSAGE · CLAUDE · DAILY</Text>
-          {totals ? (
-            <>
-              <Text style={styles.totalCost}>{fmtCost(totals.totalCost)}</Text>
-              <View style={styles.rule} />
-              <Text style={styles.totalSub}>
-                <Text style={styles.totalTok}>{fmtTokens(totals.totalTokens)}</Text>
-                <Text style={styles.totalSubDim}> tokens · {rows.length} days</Text>
-              </Text>
-            </>
-          ) : null}
-          {q.data ? (
-            <Text style={styles.updated}>
-              {q.data.cached ? 'cached · ' : 'updated '}
-              {fmtTime(q.data.fetchedAt)}
-            </Text>
-          ) : null}
-          <View style={styles.listHeadRow}>
-            <Text style={styles.colHead}>DATE</Text>
-            <Text style={styles.colHead}>COST</Text>
-          </View>
-        </View>
-      }
-      renderItem={({ item }) => {
-        const pct = Math.max(3, Math.round(((item.totalCost || 0) / maxCost) * 100));
-        return (
-          <View style={styles.row}>
-            <Text style={styles.rowDate}>{fmtPeriodLabel(item)}</Text>
-            <View style={styles.rowBody}>
-              <View style={styles.barTrack}>
-                <View style={[styles.barFill, { width: `${pct}%` }]} />
-              </View>
-              <Text style={styles.rowMeta} numberOfLines={1}>
-                <Text style={styles.rowTok}>{fmtTokens(item.totalTokens)}</Text>
-                <Text style={styles.rowModel}>{'  '}{(item.modelsUsed ?? []).map(shortModel).join(' / ')}</Text>
-              </Text>
-            </View>
-            <Text style={styles.rowCost}>{fmtCost(item.totalCost)}</Text>
-          </View>
-        );
-      }}
-      ListEmptyComponent={
+    <View style={styles.screen}>
+      {/* コンソール: ローディング/エラー中も常に切替できるよう本体の外に置く */}
+      <View style={styles.console}>
+        <Segmented caption="SRC" options={SOURCES} value={source} onChange={setSource} />
+        <Segmented caption="PER" options={PERIODS} value={period} onChange={setPeriod} />
+      </View>
+
+      {q.isLoading ? (
         <Center>
-          <Text style={styles.centerDim}>データがありません。</Text>
+          <ActivityIndicator color={theme.amber} />
+          <Text style={styles.centerDim}>fetching usage…</Text>
         </Center>
-      }
-    />
+      ) : q.isError ? (
+        <Center>
+          <Text style={styles.eyebrowErr}>● REQUEST FAILED</Text>
+          <Text style={styles.centerMsg}>{(q.error as ApiError)?.message ?? '不明なエラー'}</Text>
+          <View style={styles.ctaRow}>
+            <Pressable style={styles.cta} onPress={() => q.refetch()}>
+              <Text style={styles.ctaText}>再試行</Text>
+            </Pressable>
+            <Pressable style={[styles.cta, styles.ctaGhost]} onPress={onGoSettings}>
+              <Text style={styles.ctaGhostText}>設定</Text>
+            </Pressable>
+          </View>
+        </Center>
+      ) : (
+        <FlatList
+          // 軸を切り替えたら別データセット。リマウントしてスクロール位置を先頭へ戻す。
+          key={`${source}:${period}`}
+          style={styles.screen}
+          data={rows}
+          keyExtractor={(r, i) => r.date ?? r.month ?? String(i)}
+          refreshControl={
+            <RefreshControl
+              refreshing={q.isRefetching}
+              onRefresh={() => q.refetch()}
+              tintColor={theme.amber}
+            />
+          }
+          contentContainerStyle={rows.length === 0 ? styles.emptyContent : styles.listContent}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              {totals ? (
+                <>
+                  <Text style={styles.totalCost}>{fmtCost(totals.totalCost)}</Text>
+                  <View style={styles.rule} />
+                  <Text style={styles.totalSub}>
+                    <Text style={styles.totalTok}>{fmtTokens(totals.totalTokens)}</Text>
+                    <Text style={styles.totalSubDim}>
+                      {' '}
+                      tokens · {rows.length} {unit}
+                    </Text>
+                  </Text>
+                </>
+              ) : null}
+              {q.data ? (
+                <Text style={styles.updated}>
+                  {q.data.cached ? 'cached · ' : 'updated '}
+                  {fmtTime(q.data.fetchedAt)}
+                </Text>
+              ) : null}
+              <UsageChart rows={series} period={period} />
+              <View style={styles.listHeadRow}>
+                <Text style={styles.colHead}>{period === 'monthly' ? 'MONTH' : 'DATE'}</Text>
+                <Text style={styles.colHead}>COST</Text>
+              </View>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const pct = Math.max(3, Math.round(((item.totalCost || 0) / maxCost) * 100));
+            return (
+              <View style={styles.row}>
+                <Text style={styles.rowDate}>{fmtPeriodLabel(item)}</Text>
+                <View style={styles.rowBody}>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${pct}%` }]} />
+                  </View>
+                  <Text style={styles.rowMeta} numberOfLines={1}>
+                    <Text style={styles.rowTok}>{fmtTokens(item.totalTokens)}</Text>
+                    <Text style={styles.rowModel}>
+                      {'  '}
+                      {(item.modelsUsed ?? []).map(shortModel).join(' / ')}
+                    </Text>
+                  </Text>
+                </View>
+                <Text style={styles.rowCost}>{fmtCost(item.totalCost)}</Text>
+              </View>
+            );
+          }}
+          ListEmptyComponent={
+            <Center>
+              <Text style={styles.eyebrow}>● NO DATA</Text>
+              <Text style={styles.centerDim}>
+                {source} の {period} 使用量が見つかりません。
+              </Text>
+            </Center>
+          }
+        />
+      )}
+    </View>
   );
 }
 
@@ -165,16 +192,27 @@ const styles = StyleSheet.create({
   listContent: { paddingBottom: 28 },
   emptyContent: { flexGrow: 1 },
 
-  header: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 4 },
-  eyebrow: { color: theme.amber, fontFamily: theme.mono, fontSize: 11, letterSpacing: 1.5, marginBottom: 16 },
+  console: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 14,
+    borderBottomColor: theme.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+
+  header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4 },
+  eyebrow: { color: theme.amber, fontFamily: theme.mono, fontSize: 11, letterSpacing: 1.5 },
   eyebrowErr: { color: theme.danger, fontFamily: theme.mono, fontSize: 11, letterSpacing: 1.5 },
   totalCost: { color: theme.amber, fontFamily: theme.mono, fontSize: 46, fontWeight: '800', letterSpacing: -1 },
   rule: { height: 1, backgroundColor: theme.line, marginTop: 14, marginBottom: 12 },
   totalSub: { fontFamily: theme.mono, fontSize: 12.5 },
   totalTok: { color: theme.cyan, fontFamily: theme.mono, fontSize: 12.5 },
   totalSubDim: { color: theme.inkDim },
-  updated: { color: theme.inkFaint, fontFamily: theme.mono, fontSize: 10.5, marginTop: 8 },
-  listHeadRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, marginBottom: 2 },
+  updated: { color: theme.inkFaint, fontFamily: theme.mono, fontSize: 10.5, marginTop: 8, marginBottom: 18 },
+  listHeadRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, marginBottom: 2 },
   colHead: { color: theme.inkFaint, fontFamily: theme.mono, fontSize: 10, letterSpacing: 1.5 },
 
   row: {
@@ -185,7 +223,7 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.line,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  rowDate: { color: theme.ink, fontFamily: theme.mono, fontSize: 13, width: 50 },
+  rowDate: { color: theme.ink, fontFamily: theme.mono, fontSize: 13, width: 54 },
   rowBody: { flex: 1, paddingHorizontal: 12, gap: 6 },
   barTrack: { height: 6, backgroundColor: theme.line, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, backgroundColor: theme.amber, borderRadius: 3 },
