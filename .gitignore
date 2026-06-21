@@ -55,5 +55,6 @@ Thumbs.db
 !.vscode/extensions.json
 
 # --- 検証副産物(Playwright / 手元スクショ) -------------------
+# スクショは screenshots/ に集約(検証用の使い捨て・追跡しない)
 .playwright-mcp/
-/phase1-*.png
+screenshots/
