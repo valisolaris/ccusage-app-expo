@@ -52,8 +52,6 @@ function UsageChartBase({ rows, period }: Props) {
         barBorderTopLeftRadius={3}
         barBorderTopRightRadius={3}
         frontColor={theme.amber}
-        gradientColor={theme.amberSoft}
-        showGradient
         yAxisThickness={0}
         xAxisThickness={0}
         noOfSections={3}
