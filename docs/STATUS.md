@@ -1,6 +1,6 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-21(**Phase 2 実装・目視検証 完了**)
+最終更新: 2026-06-21(**Phase 2 完了 + Web/Android/iOS 実機目視・グラフ単色化・SDK54整合**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
@@ -14,9 +14,15 @@
 - **目視検証**: テストトークンで中継を一時起動(PORT4090・`.env` 不使用)、`dist/` を静的サーブしブラウザで daily/monthly/source 切替・グラフ・cached 復帰を確認(`screenshots/phase2-*.png`)。`tsc` 0 / web バンドル成功(427 modules)。
 - **レビュー(三者・反映済)**: `vercel-react-best-practices`→`UsageChart` memo化。Codex(read-only)→ High(gradient/Metroエイリアス)・Med(`FlatList` の `key` で切替時スクロール是正)・Low(`baseUrl` 正規化で queryKey の cache 分裂解消)を反映、`fmtCostCompact` の符号は非負ドメインのため見送り。今後の `code-review` 標準は `PROJECT_PLAN.md` §4 に明記。
 
+### 2026-06-21 追記(目視フィードバック反映 + 実機対応)
+- **棒グラフのグラデーション廃止 → 単色アンバー**(daily/monthly 両方)。`UsageChart.tsx` の `showGradient`/`gradientColor` 削除(commit c021dba)。
+- **Expo SDK 56 → 54 へダウングレード**: 実機 Expo Go(ストア最新=**SDK54**)が SDK56 を「Project is incompatible」で拒否したため。`expo ~54 / RN 0.81.5 / React 19.1.0 / react-native-svg 15.12.1 / expo-linear-gradient ~15.0.8 / expo-secure-store ~15.0.8 / TS 5.9`(`npx expo install --fix` で整合)。`tsc` 0 / Android ネイティブバンドル HTTP200(約6.4MB)でコンパイル成功。
+- **実機目視 完了**: **Web(localhost)・Android(Expo Go・`exp://<IP>:8081` 手入力)・iOS(Expo Go・QR)** の3経路で起動・表示を確認(ユーザー目視 OK)。
+- **再発防止**: ルート `CLAUDE.md` を新設し「**Expo SDK は 54 固定**(上げると実機 Expo Go で動かない)」を明記。
+
 ### 実在するもの(ディスク確認済み)
 - `server/` … 中継サーバ。`npm install` 済み・信頼性版 `index.js`(Bearer + timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー HTTP 分離 / 60秒キャッシュ+上限+掃除 / in-flight 合流 / logger / LAN URL 表示 / CORS オプトイン)。Codex 第三者レビュー反映済み。**全検証 PASS**。
-- `app/` … **Expo(SDK56 / RN0.85 / React19)ビューア一式**。`types/theme/format/storage/api` + `screens/SettingsScreen` + `screens/UsageScreen` + `App.tsx`。設定画面(URL+トークン)→ `/api/usage` を react-query で取得し、合計+日次を表示。トークンは SecureStore(Web は AsyncStorage フォールバック)、pull-to-refresh・401/タイムアウト等のエラー表示つき。UI は「消費メーター/計器盤」(mono 数値・コスト相対バー・アンバー/シアン2軸)。`src/components/UsageChart.tsx` は Phase 2 用に tsconfig で除外中。
+- `app/` … **Expo(SDK54 / RN0.81 / React19.1)ビューア一式**。`types/theme/format/storage/api` + `screens/SettingsScreen` + `screens/UsageScreen` + `App.tsx`。設定画面(URL+トークン)→ `/api/usage` を react-query で取得し、合計+日次を表示。トークンは SecureStore(Web は AsyncStorage フォールバック)、pull-to-refresh・401/タイムアウト等のエラー表示つき。UI は「消費メーター/計器盤」(mono 数値・コスト相対バー・アンバー/シアン2軸)。`src/components/UsageChart.tsx` は Phase 2 用に tsconfig で除外中。
 - 秘密ガード … `.gitignore`(検証副産物 `.playwright-mcp/`・手元スクショの除外も追加)/ `.env.example` / `local/` / `samples/`。`server/.env` はユーザー作成済み(AIは読まない/触らない)。
 - ドキュメント … `PROJECT_PLAN.md`(Phase 1 完了反映)/ 本 `STATUS.md`。
 

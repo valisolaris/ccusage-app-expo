@@ -1,7 +1,7 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-21(**Phase 1 完了** — Expo ビューア MVP を実装・検証。次は Phase 2)
+> 最終更新: 2026-06-21(**Phase 2 完了 + Web/Android/iOS 実機目視・グラフ単色化・SDK54整合**。次は Phase 3)
 
 ## 0. 重要な前提(必ず最初に読む)
 - **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
@@ -63,6 +63,7 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - [x] **デザイン**(`frontend-design`): コンソール風セグメント(mono大文字＋アンバー下線=下部タブと同意匠)＋計器ゲージ風グラフ(アンバー単色棒/破線グリッド/コンパクト軸 `$1.0k`)。空状態(`● NO DATA`)/ codex 失敗時のエラー状態も整備
 - ✓ 検証(2026-06-21): `tsc --noEmit` 0 / `expo export --platform web --clear` 成功 / テストトークンで中継一時起動(PORT4090)し **実データで daily(23日 $899)・monthly(2ヶ月 `$1.0k`軸)・グラフ・source/period 切替・cached 復帰を目視、コンソールエラー0**(screenshots/phase2-08/09)。codex は `ccusage codex` が 500=ログ未保有でエラー状態(切替で復帰可)
 - ✓ レビュー: **三者実施済**。`vercel-react-best-practices`→`UsageChart` memo化。Codex(read-only)→High(gradient/Metroエイリアス)・Med(FlatList `key` で切替時スクロール是正)・Low(`baseUrl` 正規化で queryKey cache 分裂解消)を反映、`fmtCostCompact` の符号は非負ドメインのため見送り
+- ✓ 追検証(2026-06-21・実機): グラフのグラデーション廃止(単色化)後、**Web / Android(Expo Go・URL手入力)/ iOS(Expo Go・QR)の3経路で目視 OK**。実機対応のため **Expo SDK 56→54 ダウングレード**(`npx expo install --fix` で整合・`tsc` 0・Android ネイティブバンドル HTTP200 でコンパイル確認)。詳細は §8 ログ / ルート `CLAUDE.md`
 
 ### Phase 3: Web 開発フロー + ドキュメント
 - [ ] `ENABLE_CORS=true` での Web 確認手順を整備(QR不要の開発)
@@ -84,6 +85,7 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - スマホから繋がらない → **ファイアウォールでポート4000の受信 Allow**(`New-NetFirewallRule ... -Profile Any`)。ブロック削除だけでは不可。
 - `baseUrl` の使い分け:**web=`http://localhost:4000` / 実機=`http://<PCのIP>:4000`**(2026-06-20 時点で `192.168.3.12`。サーバ起動時ログに LAN URL を表示するのでそれを使う。IPは環境で変わる)。
 - パッケージ追加後は `expo start -c`(Metro キャッシュ)。
+- **Expo SDK は 54 固定**: 実機は Expo Go(ストア最新=SDK54)で動かす。雛形生成や `expo install` で 55/56 等の先行版に上がると Expo Go が「Project is incompatible」で**実機不可**(過去に SDK56 を引いて 54 へ戻した)。上げるなら dev build か Expo Go 更新待ち。版を動かしたら必ず `npx expo install --fix`。詳細はルート `CLAUDE.md`。
 - Bash でのコミットは here-string を使わない(`git commit -m "..."` か `-F <file>`)。
 
 ## 6. 公開リポジトリの取り扱い(GitHub public 予定)
@@ -111,3 +113,6 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-20: 「PCオフでもスマホで見たい」要件を検討 → クラウド必須と判明したが、ユーザーは**クラウド不使用・PC起動前提**を選択。**アーキテクチャを B案(中継サーバ + Expoビューア)に確定**。本計画書を B版へ全面改訂。
 - 2026-06-20: **Phase 0 完了**。`server/` を `npm install`、`index.js` を信頼性版(timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー分離 / 60秒キャッシュ / logger / LAN URL 表示 / CORSオプトイン)に書き換え、テスト用トークンで全検証を PASS(実データ daily 23日分取得・キャッシュ実証・フェイルセーフ127.0.0.1のLAN拒否確認)。次は Phase 1(Expo 雛形)。
 - 2026-06-21: **Phase 1 完了**。`app/` に Expo(SDK56)ビューアを実装(設定 → `/api/usage` → 合計+日次)。`tsc` 0 / web バンドル成功 / 実データ表示を確認。コードレビュー(重大0/軽微3→2件修正)。UI は frontend-design で「消費メーター/計器盤」に刷新(mono 数値・コスト相対バー・アンバー/シアン2軸)。次は Phase 2(月次 / source 切替 / グラフ統合)。
+- 2026-06-21: **Phase 2 完了**(source/period 切替＋棒グラフ統合。三者レビュー反映済)。
+- 2026-06-21: 目視フィードバック反映 — 棒グラフの**グラデーション廃止 → 単色アンバー**(commit c021dba)。計画書の表記も是正(cc377fd)。
+- 2026-06-21: **実機対応で Expo SDK 56→54 へダウングレード**。Phase 1 の雛形が先行版 SDK56 を引き、ストア Expo Go(SDK54)が「Project is incompatible」で実機拒否したため。`expo ~54 / RN0.81.5 / React19.1.0`(`npx expo install --fix` で整合)・`tsc` 0・Android バンドル HTTP200。**Web / Android / iOS の3経路で実機目視 OK**。再発防止にルート `CLAUDE.md` を新設(SDK54固定を明記)。次は Phase 3。
