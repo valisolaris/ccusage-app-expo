@@ -116,8 +116,14 @@
   .exechead .sub{color:var(--ink-faint);font-size:11.5px}
   #execcount{font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
   .execempty{color:var(--ink-faint);font-size:12.5px;margin:8px 2px}
+  .execitem{margin:5px 0}
   .execrow{display:flex;align-items:center;gap:9px;padding:5px 10px;border:1px solid var(--line);
-    border-radius:8px;background:var(--bg-soft);margin:5px 0;font-size:12px}
+    border-radius:8px;background:var(--bg-soft);font-size:12px;cursor:pointer;user-select:none}
+  .execrow:hover{border-color:#314056}
+  .execitem.open > .execrow{border-color:#314056;border-radius:8px 8px 0 0}
+  .execchev{flex:0 0 auto;width:6px;height:6px;transform:rotate(-45deg);transition:transform .18s;
+    border-right:2px solid var(--ink-faint);border-bottom:2px solid var(--ink-faint)}
+  .execitem.open > .execrow .execchev{transform:rotate(45deg);border-color:var(--ink-dim)}
   .execm{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--mc);
     box-shadow:0 0 0 3px color-mix(in srgb,var(--mc) 20%,transparent)}
   .exectool{flex:0 0 auto;font-family:var(--mono);font-weight:700;color:var(--ink);min-width:62px}
@@ -128,6 +134,17 @@
   .execspawn{flex:0 0 auto;font-size:10.5px;color:var(--ink-faint);font-family:var(--mono)}
   .execmode{flex:0 0 auto;font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);
     border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .execdetail{display:none;border:1px solid #314056;border-top:none;border-radius:0 0 8px 8px;
+    background:var(--panel);padding:10px 12px}
+  .execitem.open > .execdetail{display:block}
+  .execd-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;margin-bottom:9px}
+  .execd-k{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;
+    color:var(--ink-faint);margin-right:7px}
+  .execd-v{color:var(--ink-dim)}
+  .execd-id{color:var(--ink-faint);font-family:var(--mono)}
+  .execd-cmd{margin:0;font-family:var(--mono);font-size:11.5px;color:var(--ink);line-height:1.5;
+    white-space:pre-wrap;word-break:break-word;background:var(--bg-soft);
+    border:1px solid var(--line);border-radius:7px;padding:9px 11px;max-height:360px;overflow:auto}
 </style>
 </head>
 <body>
@@ -525,6 +542,76 @@ const BLOCKS = [
     title:"結論: UIを確定 → 計画承認のうえ Phase 1 に着手",
     body:`決定＝<b>①</b> 宙に浮いた実行ログ表示UI(+95行)と <code>.gitignore</code> を<b>単独コミット</b>してツリーをクリーン化(済: <code>c4d4c37</code>) <b>②</b> Phase 1 を段階実装(<b>一時dir生成→マージ</b>で <code>UsageChart.tsx</code> 温存 → <code>app/.git</code> 除去 → 依存 → <code>types/theme/format/storage/api</code> → Settings/Usage 画面 → App.tsx) <b>③</b> <code>tsc</code>/<code>export</code>/実表示で検証。各ステップ後に現物確認。次の一手＝Phase 1 の生成戦略を確定して着手。`,
   },
+  {divider:true, tag:"Run 11", q:"Phase 2 に着手: 月次/source切替/グラフ統合 — 併せて frontend-design でのデザイン昇華と『Codex＋vercel-react-best-practices』二段レビューを計画へ組込む"},
+  {
+    n:60, model:"opus", phase:"decompose",
+    title:"Phase 2 を「データ軸」「グラフ」「デザイン」「方針更新」に分解",
+    body:`要求は4層。<b>(a) データ軸の追加</b>＝<code>period</code>(daily⇔monthly)と <code>source</code>(claude⇔codex/opencode)の切替。サーバは既に <code>VALID_SOURCES</code>/<code>VALID_PERIODS</code> 対応済みでAPI拡張は不要、純粋にクライアント状態の問題。<b>(b) グラフ統合</b>＝孤立している <code>UsageChart.tsx</code>(<code>react-native-gifted-charts</code> 前提)を本線へ。依存(<code>gifted-charts</code>/<code>react-native-svg</code>)は<b>未導入</b>。<b>(c) デザイン昇華</b>＝<code>frontend-design</code> で計器盤UIを切替セグメント＋グラフ込みで再構成。<b>(d) 方針更新</b>＝今後の <code>code-review</code> を『Codex 第三者レビュー＋<code>vercel-react-best-practices</code>』の二段に格上げし計画書へ明記。`,
+  },
+  {
+    n:61, model:"sonnet", phase:"hypothesis",
+    title:"状態を上位へリフトアップし queryKey に織り込む",
+    body:`仮説＝<code>period</code>/<code>source</code> は <code>UsageScreen</code> 内に閉じず<b>上位(App か Usage 直上)で保持</b>し、<code>useQuery</code> の <code>queryKey:['usage',baseUrl,token,source,period]</code> に含める。これで切替＝キー変化＝自動再取得になり、react-query のキャッシュも軸ごとに効く。<code>pull-to-refresh</code> は<b>既に実装済み</b>(<code>RefreshControl</code>)なので新規不要。表示行は <code>fmtPeriodLabel</code> が daily/monthly 両対応済みでそのまま流用可。グラフは <code>rows</code>(時系列昇順)を <code>UsageChart</code> に渡すだけ。`,
+  },
+  {
+    n:62, model:"opus", phase:"branch",
+    title:"グラフライブラリは既存 gifted-charts を継続するか",
+    body:`既存断片を活かすか作り直すかの分岐。`,
+    branch:[
+      {chosen:true,  label:"A. gifted-charts を継続(UsageChart.tsx 流用)", note:"採用。Phase 2 の明示要件が『既存 UsageChart.tsx を流用』。依存は svg のみ追加で軽く、棒グラフ用途には十分。theme の後方互換キー(card/border/cost)も既に温存済み。"},
+      {chosen:false, label:"B. victory-native 等へ乗せ替え", note:"却下。表現力は上だが依存が重く Web/Expo SDK56 の相性検証コスト増。現要件(コスト推移の棒)に対し過剰で、流用指示にも反する。"},
+    ],
+  },
+  {
+    n:63, model:"opus", phase:"evaluate",
+    title:"Web 対応とテーマ整合の地雷を先に洗う",
+    body:`評価＝<b>①</b> <code>react-native-svg</code> は Expo 管理対応だが、追加後は <code>expo start -c</code>(Metro キャッシュ破棄)必須・Web は <code>expo export --platform web</code> で <b>svg がバンドルされるか</b>を実証する。<b>②</b> <code>theme.ts</code> に『後方互換キー(<code>card/border/cost/text…</code>)』を残してあるが、Phase 2 で<b>本キー(amber/cyan/line)へ一本化</b>し UsageChart を新テーマに合わせる(色の二重定義の解消)。<b>③</b> セグメント切替は<b>計器盤の意匠</b>(mono・アンバー下線)を踏襲し浮かないようにする。<b>④</b> codex は <code>source</code> によってデータ無し/0 もあり得るので<b>空状態</b>を必ず確認。`,
+  },
+  {
+    n:64, model:"haiku", phase:"verify",
+    title:"検証方針(Phase 2 の完了条件＋二段レビュー)",
+    body:`検証＝<b>①</b> <code>npx tsc --noEmit</code> エラー0 <b>②</b> 依存追加後 <code>expo start -c</code> で起動 <b>③</b> <code>expo export --platform web</code> で<b>svg 込みバンドル成功</b> <b>④</b> 実データで <b>period 切替(daily⇔monthly)・source 切替・グラフ表示・pull更新</b>を目視。仕上げの<b>二段レビュー</b>＝<code>codex exec --sandbox read-only</code>(<code>&lt; /dev/null</code>)＋<code>vercel-react-best-practices</code> スキルで React 観点(再レンダ/メモ化/keyExtractor/状態リフトの妥当性)を点検。各ステップ後に <code>ls</code>/<code>git status</code> で現物確認。`,
+  },
+  {
+    n:65, model:"opus", phase:"conclude",
+    title:"結論: 計画書に方針を明記 → 承認後に段階実装",
+    body:`決定＝<b>(1)</b> まず <code>PROJECT_PLAN.md</code> に<b>デザイン=frontend-design</b>・<b>レビュー=Codex＋vercel-react-best-practices</b> を恒久方針として明記(ユーザー指示)。<b>(2)</b> Phase 2 を段階実装: <code>react-native-svg</code> 追加 → <code>period</code>/<code>source</code> 状態リフトアップ＋セグメント切替UI → <code>UsageChart</code> 統合 → frontend-design でデザイン昇華 → <code>tsc</code>/<code>export web</code>/実機目視 → 二段レビュー。<b>(3)</b> コード変更は『計画提示→承認』後に着手(全体方針)。次の一手＝この計画を提示して go を取る。`,
+  },
+  {divider:true, tag:"Run 12", q:"Codex第三者レビューの指摘を仕分け・反映 — gradient が gifted-charts の必須ピアと判明し Metro エイリアスで根本解決"},
+  {
+    n:66, model:"opus", phase:"decompose",
+    title:"Codex 指摘4件を「直す/見送る」に仕分ける",
+    body:`Codex(read-only)レビュー: <b>High 1 / Med 1 / Low 2</b>。<b>High</b>＝<code>showGradient</code> が <code>react-native-linear-gradient</code> を require、未導入でネイティブ bundle が落ちる懸念。<b>Med</b>＝source/period 切替後も同一 <code>FlatList</code> でスクロール位置が前データを引き継ぐ。<b>Low①</b>＝<code>queryKey</code> の <code>baseUrl</code> 未正規化で cache 分裂。<b>Low②</b>＝<code>fmtCostCompact</code> の <code>Math.abs</code> で負値が正表示。核心は High の gradient 依存。`,
+  },
+  {
+    n:67, model:"sonnet", phase:"hypothesis",
+    title:"「グラデーション撤去で回避」が検証で覆る",
+    body:`初期仮説＝装飾目的の gradient を<b>撤去</b>して依存ごと消せば High は消える。→ 実装(<code>showGradient</code> 削除＋<code>expo-linear-gradient</code> アンインストール)して Web 再エクスポート・ブラウザ確認すると<b>また真っ白</b>。コンソールに <code>Gradient package was not found</code>。つまり <b>gifted-charts はモジュール読込時に無条件でグラデーション系を probe し、無いと致命的に落ちる</b>＝<code>expo-linear-gradient</code> は<b>使用 props に依らず必須ピア</b>だった。撤去という前提が誤り。`,
+  },
+  {
+    n:68, model:"opus", phase:"branch",
+    title:"必須ピア前提での解決方針を選ぶ",
+    body:`gradient 依存は不可避と判明。Codex の懸念(ネイティブで <code>react-native-linear-gradient</code> 解決失敗)をどう潰すか。`,
+    branch:[
+      {chosen:true,  label:"A. expo-linear-gradient＋Metro エイリアス", note:"採用。`metro.config.js` の `resolver.extraNodeModules` で `react-native-linear-gradient`→`expo-linear-gradient` に解決を固定。全プラットフォームで bundle 解決を保証でき、意匠(gradient)も維持。Web で 0 コンソールエラー実証。"},
+      {chosen:false, label:"B. gradient を諦めソリッド棒", note:"却下。expo-linear-gradient は probe で必須なので結局入れる必要があり、それでも react-native-linear-gradient の解決懸念は残る。エイリアスを足せば意匠を捨てる理由が無い。"},
+    ],
+  },
+  {
+    n:69, model:"sonnet", phase:"evaluate",
+    title:"Med/Low の採否を確定",
+    body:`<b>Med(採用)</b>＝<code>FlatList</code> に <code>key={\`\${source}:\${period}\`}</code> を付与し切替時リマウントで先頭へ。<b>Low①(採用)</b>＝<code>baseUrl</code> を <code>trim()+末尾slash除去</code>で正規化し queryKey と fetch で共有(cache 分裂を解消)。token は local アプリゆえ Phase 1 判断踏襲で key に残す。<b>Low②(見送り)</b>＝コストはドメイン上<b>非負</b>で <code>Math.abs</code> は実害なし(Codex も『常に非負なら問題なし』)。併せて vercel 観点で <code>UsageChart</code> を <code>React.memo</code> 化。`,
+  },
+  {
+    n:70, model:"haiku", phase:"verify",
+    title:"再検証(全修正後グリーン)",
+    body:`<code>tsc --noEmit</code> 0。<code>expo export --platform web --clear</code> 成功。テストトークンで中継一時起動(PORT4090)＋<code>dist/</code> 静的サーブ → ブラウザで <b>コンソールエラー 0</b>・<b>gradient 棒グラフ描画</b>・daily(23日 $899)・monthly(2ヶ月・<code>$1.0k</code> 軸)・source/period 切替・cached 復帰を目視(<code>screenshots/phase2-08/09</code>)。検証用サーバは停止しトークン残さず。`,
+  },
+  {
+    n:71, model:"opus", phase:"conclude",
+    title:"結論: Codex 指摘を反映し Phase 2 を確定",
+    body:`採用＝『<b>Metro エイリアス</b>で gradient をネイティブ堅牢化(意匠維持)/ <code>FlatList</code> key でスクロール是正 / <code>baseUrl</code> 正規化 / <code>UsageChart</code> memo化』。見送り＝<code>fmtCostCompact</code> の符号(非負ドメイン)・token in key(local 前提)。<b>偽完了の学習</b>＝「撤去で済む」と決めつけず<b>現物(ブラウザ)で確認</b>したから必須ピアに気付けた。Phase 2 実装・三者レビュー・目視まで完了。コミットはユーザー承認待ち。次は Phase 3。`,
+  },
   // CARDS_END
 ];
 
@@ -674,12 +761,26 @@ function renderExec(){
         const sl = smk ? MODELS[smk].label : (it.spawn_model || "?");
         spawn = `<span class="execspawn">→ ${eesc(it.spawn_type)} (${eesc(sl)})</span>`;
       }
-      return `<div class="execrow">`
+      const idTag = raw ? ` <span class="execd-id">${eesc(raw)}</span>` : "";
+      const modeTag = it.mode ? `<span><span class="execd-k">mode</span><span class="execd-v">${eesc(it.mode)}</span></span>` : "";
+      const detail = `<div class="execdetail">`
+        + `<div class="execd-meta">`
+          + `<span><span class="execd-k">model</span><span class="execd-v">${eesc(ml)}${idTag}</span></span>`
+          + `<span><span class="execd-k">tool</span><span class="execd-v">${eesc(it.tool)}</span></span>`
+          + modeTag
+        + `</div>`
+        + `<pre class="execd-cmd">${eesc(it.cmd)}</pre>`
+        + `</div>`;
+      return `<div class="execitem">`
+        + `<div class="execrow">`
+        + `<span class="execchev"></span>`
         + `<span class="execm" style="--mc:${mc}" title="${eesc(ml)}"></span>`
         + `<span class="exectool">${eesc(it.tool)}</span>`
         + `<span class="execcmd" title="${eesc(it.cmd)}">${eesc(it.cmd)}</span>`
         + sub + spawn
         + `<span class="execmode">${eesc(it.mode || "")}</span>`
+        + `</div>`
+        + detail
         + `</div>`;
     }).join("");
     const open = gi === lastIdx ? " open" : "";
@@ -689,6 +790,10 @@ function renderExec(){
       + `<span class="q">${q}</span><span class="cn">${g.items.length}件</span>`
       + `</summary><div class="run-body">${rows}</div></details>`;
   }).join("");
+  // 行クリックで詳細（モデル/全コマンド）を展開・折りたたみ
+  host.querySelectorAll(".execrow").forEach(row => {
+    row.addEventListener("click", () => row.parentElement.classList.toggle("open"));
+  });
   if(cc) cc.textContent = used.length + " ラン / " + EXEC_LOG.filter(e => e.type === "tool").length + " ツール実行";
 }
 renderExec();
