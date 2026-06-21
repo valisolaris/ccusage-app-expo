@@ -60,7 +60,7 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - [x] 期間切替 daily⇔monthly / source 切替(claude⇔codex)。`source`/`period` を `UsageScreen` 内 state にし `queryKey:['usage',baseUrl,token,source,period]` に織り込み(切替=自動再取得・軸ごとにキャッシュ)。ローディング/エラー中もセレクタ常時表示。pull-to-refresh は Phase 1 で実装済み。source は **claude/codex の2つ**に確定(opencode は未使用のため除外)
 - [x] **既存 `UsageChart.tsx` を流用**して棒グラフ統合(`react-native-gifted-charts` + `react-native-svg`)。`theme.ts` の後方互換キーを本キー(amber/cyan/line)へ一本化。`UsageChart` は `React.memo` 化(vercel観点)
 - [x] **グラフ依存の罠**: gifted-charts は**読込時に無条件でグラデーション系を probe** = `expo-linear-gradient` が**必須ピア**(無いと描画前にツリーが落ちて真っ白)。さらにネイティブの解決失敗を防ぐため `app/metro.config.js` で `react-native-linear-gradient`→`expo-linear-gradient` をエイリアス(Codex High 指摘の根本解決)
-- [x] **デザイン**(`frontend-design`): コンソール風セグメント(mono大文字＋アンバー下線=下部タブと同意匠)＋計器ゲージ風グラフ(アンバー棒+グラデーション/破線グリッド/コンパクト軸 `$1.0k`)。空状態(`● NO DATA`)/ codex 失敗時のエラー状態も整備
+- [x] **デザイン**(`frontend-design`): コンソール風セグメント(mono大文字＋アンバー下線=下部タブと同意匠)＋計器ゲージ風グラフ(アンバー単色棒/破線グリッド/コンパクト軸 `$1.0k`)。空状態(`● NO DATA`)/ codex 失敗時のエラー状態も整備
 - ✓ 検証(2026-06-21): `tsc --noEmit` 0 / `expo export --platform web --clear` 成功 / テストトークンで中継一時起動(PORT4090)し **実データで daily(23日 $899)・monthly(2ヶ月 `$1.0k`軸)・グラフ・source/period 切替・cached 復帰を目視、コンソールエラー0**(screenshots/phase2-08/09)。codex は `ccusage codex` が 500=ログ未保有でエラー状態(切替で復帰可)
 - ✓ レビュー: **三者実施済**。`vercel-react-best-practices`→`UsageChart` memo化。Codex(read-only)→High(gradient/Metroエイリアス)・Med(FlatList `key` で切替時スクロール是正)・Low(`baseUrl` 正規化で queryKey cache 分裂解消)を反映、`fmtCostCompact` の符号は非負ドメインのため見送り
 
