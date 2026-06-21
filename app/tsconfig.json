@@ -1,0 +1,9 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true
+  },
+  // UsageChart.tsx は Phase 2 でグラフ依存(react-native-gifted-charts/react-native-svg)を
+  // 入れてから組み込む。Phase 1 では未インストールのため型チェックから除外する。
+  "exclude": ["src/components/UsageChart.tsx"]
+}
