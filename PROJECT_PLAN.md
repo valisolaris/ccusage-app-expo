@@ -1,7 +1,7 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-20(アーキテクチャを **B案=中継サーバ + Expoビューア** に確定。実装着手前)
+> 最終更新: 2026-06-21(**Phase 1 完了** — Expo ビューア MVP を実装・検証。次は Phase 2)
 
 ## 0. 重要な前提(必ず最初に読む)
 - **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
@@ -50,11 +50,11 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - [ ] ユーザーが `server/.env` に**本物の `API_TOKEN`**(長いランダム文字列)を設定(※AIは `.env` を読まない/触らない。`.env` 実体は作成済み)
 - ✓ 検証結果(テスト用トークンで一時起動・`.env` 不使用):`/health`→200 / 未トークン→401 / 誤トークン→401 / 正トークン→**実データ JSON(daily 23日分)** / `period=hourly`→400 / `since=2026-06-01`→400。キャッシュ実証(初回7s→2回目1ms)。未設定起動は **127.0.0.1 のみ待受でLANから接続拒否**を確認。
 
-### Phase 1: Expo 雛形 + 最小表示(MVP)
-- [ ] `create-expo-app app --template blank-typescript` → **`app/.git` を除去**(埋め込みリポ対策)
-- [ ] 依存追加: `@tanstack/react-query` / `@react-native-async-storage/async-storage` / `expo-secure-store`
-- [ ] 実装: `types.ts` `theme.ts` `format.ts` `storage.ts` `api.ts`(AbortController タイムアウト)/ `screens/SettingsScreen.tsx`(URL+トークン)/ `screens/UsageScreen.tsx`(日次)/ `App.tsx`(自前タブ、追加依存なし)
-- ✓ 検証: `npx tsc --noEmit` エラー0 / `npx expo export --platform web` バンドル成功 / Web か実機で日次表示
+### Phase 1: Expo 雛形 + 最小表示(MVP)✅ 完了(2026-06-21)
+- [x] 雛形生成(`create-expo-app` を一時 `_expo_seed` に `--no-install` → `app/` へマージし `UsageChart.tsx` 温存)。生成物に `.git` は付かず(埋め込みリポ回避)。`name` を `ccusage-app` に。
+- [x] 依存追加: `@tanstack/react-query` / `@react-native-async-storage/async-storage` / `expo-secure-store`(+ Web 用 `react-dom`/`react-native-web`)
+- [x] 実装: `types.ts` `theme.ts` `format.ts` `storage.ts`(Web は SecureStore→AsyncStorage フォールバック)`api.ts`(AbortController タイムアウト/中断区別)/ `SettingsScreen`(URL+トークン)/ `UsageScreen`(合計+日次・コスト相対バー)/ `App.tsx`(自前タブ)。UI は frontend-design で計器盤化。
+- ✓ 検証(2026-06-21): `tsc --noEmit` 0 / `expo export --platform web` 成功 / テスト用トークンで中継サーバ一時起動+静的サーブ → ブラウザで実データ日次表示($876.96 / 23日)を確認。コードレビュー済(重大0/軽微3→2修正)。
 
 ### Phase 2: 表示の作り込み + グラフ
 - [ ] 月次タブ / source 切替(claude⇔codex)/ pull-to-refresh
@@ -106,3 +106,4 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-20: ツール出力破損により「完成」と誤報告した経緯を発見・是正。実態は実装着手前と確認。
 - 2026-06-20: 「PCオフでもスマホで見たい」要件を検討 → クラウド必須と判明したが、ユーザーは**クラウド不使用・PC起動前提**を選択。**アーキテクチャを B案(中継サーバ + Expoビューア)に確定**。本計画書を B版へ全面改訂。
 - 2026-06-20: **Phase 0 完了**。`server/` を `npm install`、`index.js` を信頼性版(timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー分離 / 60秒キャッシュ / logger / LAN URL 表示 / CORSオプトイン)に書き換え、テスト用トークンで全検証を PASS(実データ daily 23日分取得・キャッシュ実証・フェイルセーフ127.0.0.1のLAN拒否確認)。次は Phase 1(Expo 雛形)。
+- 2026-06-21: **Phase 1 完了**。`app/` に Expo(SDK56)ビューアを実装(設定 → `/api/usage` → 合計+日次)。`tsc` 0 / web バンドル成功 / 実データ表示を確認。コードレビュー(重大0/軽微3→2件修正)。UI は frontend-design で「消費メーター/計器盤」に刷新(mono 数値・コスト相対バー・アンバー/シアン2軸)。次は Phase 2(月次 / source 切替 / グラフ統合)。
