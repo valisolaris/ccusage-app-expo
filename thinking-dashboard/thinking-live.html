@@ -108,6 +108,26 @@
   .run-body{padding-top:2px}
 
   footer{margin-top:30px;text-align:center;color:var(--ink-faint);font-size:11.5px}
+
+  /* exec log (Code の作業: PostToolUse フックが自動記録) */
+  .execsec{margin-top:38px}
+  .exechead{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0 2px 8px}
+  .exechead h2{margin:0;font-size:15px;font-weight:800}
+  .exechead .sub{color:var(--ink-faint);font-size:11.5px}
+  #execcount{font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+  .execempty{color:var(--ink-faint);font-size:12.5px;margin:8px 2px}
+  .execrow{display:flex;align-items:center;gap:9px;padding:5px 10px;border:1px solid var(--line);
+    border-radius:8px;background:var(--bg-soft);margin:5px 0;font-size:12px}
+  .execm{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--mc);
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--mc) 20%,transparent)}
+  .exectool{flex:0 0 auto;font-family:var(--mono);font-weight:700;color:var(--ink);min-width:62px}
+  .execcmd{flex:1 1 auto;min-width:0;font-family:var(--mono);color:var(--ink-dim);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .execagent{flex:0 0 auto;font-size:10.5px;font-weight:700;color:var(--haiku);
+    border:1px solid color-mix(in srgb,var(--haiku) 40%,transparent);border-radius:99px;padding:1px 7px}
+  .execspawn{flex:0 0 auto;font-size:10.5px;color:var(--ink-faint);font-family:var(--mono)}
+  .execmode{flex:0 0 auto;font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);
+    border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 </style>
 </head>
 <body>
@@ -137,9 +157,18 @@
 
   <div class="timeline" id="timeline"></div>
 
+  <section class="execsec">
+    <div class="exechead">
+      <h2>🔧 実行ログ（Code の作業）</h2>
+      <span class="sub">PostToolUse フックが自動記録。run 単位・実行順。色＝担当モデル、⤷＝サブエージェント。<span id="execcount"></span></span>
+    </div>
+    <div id="execlog"></div>
+  </section>
+
   <footer>新しいカードは保存のたびに末尾へ追記され、最新カードが発光します。<span id="fcount"></span></footer>
 </div>
 
+<script src="exec-log.js"></script>
 <script>
 const MODELS = {
   opus:   {label:"Opus 4.8",   color:"#a78bfa"},
@@ -571,6 +600,72 @@ function reset(){
 document.getElementById("play").onclick = play;
 document.getElementById("reset").onclick = reset;
 render();
+
+/* ---- 実行ログ（exec-log.js を読み込んで描画） ---- */
+const EXEC_LOG = window.EXEC_LOG || [];
+function emodelKey(raw){
+  if(!raw) return null;
+  raw = ("" + raw).toLowerCase();
+  if(raw.indexOf("opus") >= 0) return "opus";
+  if(raw.indexOf("sonnet") >= 0) return "sonnet";
+  if(raw.indexOf("haiku") >= 0) return "haiku";
+  return null;
+}
+function eesc(s){
+  return ("" + (s == null ? "" : s))
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function renderExec(){
+  const host = document.getElementById("execlog");
+  if(!host) return;
+  // agent_id -> 解決済みモデル（Agent 起動完了イベントから）
+  const amap = {};
+  EXEC_LOG.forEach(e => { if(e.type === "tool" && e.spawn_id && e.spawn_model) amap[e.spawn_id] = e.spawn_model; });
+  // run マーカーごとにグループ化（実行順を維持）
+  const groups = []; let cur = null;
+  EXEC_LOG.forEach(e => {
+    if(e.type === "run"){ cur = {q:e.q, ts:e.ts, items:[]}; groups.push(cur); }
+    else if(e.type === "tool"){ if(!cur){ cur = {q:null, ts:e.ts, items:[]}; groups.push(cur); } cur.items.push(e); }
+  });
+  const used = groups.filter(g => g.items.length);
+  const cc = document.getElementById("execcount");
+  if(!used.length){
+    host.innerHTML = '<p class="execempty">まだ実行ログがありません。ツールを使うと自動で記録されます。</p>';
+    if(cc) cc.textContent = "";
+    return;
+  }
+  const lastIdx = used.length - 1;
+  host.innerHTML = used.map((g, gi) => {
+    const rows = g.items.map(it => {
+      const raw = it.agent_id ? (amap[it.agent_id] || null) : it.model;
+      const mk = emodelKey(raw);
+      const mc = mk ? MODELS[mk].color : "#5b6b85";
+      const ml = mk ? MODELS[mk].label : "—";
+      const sub = it.agent_id ? `<span class="execagent">⤷ ${eesc(it.agent_type || "sub")}</span>` : "";
+      let spawn = "";
+      if(it.tool === "Agent" && it.spawn_type){
+        const smk = emodelKey(it.spawn_model);
+        const sl = smk ? MODELS[smk].label : (it.spawn_model || "?");
+        spawn = `<span class="execspawn">→ ${eesc(it.spawn_type)} (${eesc(sl)})</span>`;
+      }
+      return `<div class="execrow">`
+        + `<span class="execm" style="--mc:${mc}" title="${eesc(ml)}"></span>`
+        + `<span class="exectool">${eesc(it.tool)}</span>`
+        + `<span class="execcmd" title="${eesc(it.cmd)}">${eesc(it.cmd)}</span>`
+        + sub + spawn
+        + `<span class="execmode">${eesc(it.mode || "")}</span>`
+        + `</div>`;
+    }).join("");
+    const open = gi === lastIdx ? " open" : "";
+    const q = eesc(g.q || "(ツール実行)");
+    return `<details class="run"${open}><summary class="runhead" title="${q}">`
+      + `<span class="chev"></span><span class="tag">実行 ${gi+1}</span>`
+      + `<span class="q">${q}</span><span class="cn">${g.items.length}件</span>`
+      + `</summary><div class="run-body">${rows}</div></details>`;
+  }).join("");
+  if(cc) cc.textContent = used.length + " ラン / " + EXEC_LOG.filter(e => e.type === "tool").length + " ツール実行";
+}
+renderExec();
 </script>
 </body>
 </html>
