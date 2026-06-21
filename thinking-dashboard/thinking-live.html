@@ -499,6 +499,32 @@ const BLOCKS = [
     title:"結論: Med2件＋安価Low3件を適用し Phase 0 を確定",
     body:`採用＝『キャッシュに期限切れ掃除＋上限、in-flight合流で多重起動回避、Bearer case-insensitive、SHA-256比較、execa cwd固定』。見送り組は理由を残して別途検討。回帰・coalescing・cwd固定すべて PASS。<b>High指摘ゼロ</b>のレビューを反映して Phase 0 を仕上げ、修正コミットを作成。次は Phase 1(Expo雛形)。`,
   },
+  {divider:true, tag:"Run 10", q:"実装を再開: 宙に浮いた実行ログUIを確定し、本筋 Phase 1(Expoビューアの最小表示MVP)の着手計画を固める"},
+  {
+    n:55, model:"opus", phase:"decompose",
+    title:"「続き」を2層に分解: 宙に浮いたUI差分と本筋 Phase 1",
+    body:`現状＝<b>Phase 0 完了・Codex レビュー反映済み</b>。だが作業ツリーに未コミットが残る: <code>thinking-live.html</code> に <b>+95行</b>(実行ログ表示UI＝CSS/HTML/描画JS。データ源は <code>exec-log.js</code>)と新規 <code>.gitignore</code>(<code>exec-log.js</code> をマシンローカル専用として追跡除外)。つまり『続き』は2層: <b>(a)</b> 前回作りかけの実行ログUI差分を確定するか、<b>(b)</b> PROJECT_PLAN が指す本筋＝<b>Phase 1</b>(Expo雛形＋設定画面＋日次表示MVP)に進むか。混同せず順序を決める。`,
+  },
+  {
+    n:56, model:"sonnet", phase:"hypothesis",
+    title:"先にツリーをクリーン化 → それから Phase 1",
+    body:`仮説＝未コミットの実行ログUI＋<code>.gitignore</code> は<b>機能的に完結</b>している(データ生成のフック側は既に実装済み・表示側だけ未コミット)。なら<b>まず単独コミット</b>して作業ツリーをクリーンにし、Phase 1 が生む大量の生成物と差分が混ざらないようにする。Phase 1 本体は <code>create-expo-app</code> → <b>app/.git 除去</b> → 依存追加 → ファイル実装 → <code>tsc</code>/<code>export</code> 検証 の直列。雛形さえ出来れば <code>types/theme/format/storage/api</code> 等は並列作成可。`,
+  },
+  {
+    n:57, model:"opus", phase:"evaluate",
+    title:"Phase 1 の地雷を先に洗い出す",
+    body:`評価＝<code>create-expo-app</code> には罠がある: <b>①</b> <code>app/.git</code> を埋め込む(＝除去必須・親リポの埋め込みリポ事故) <b>②</b> 生成 <code>.gitignore</code> と本リポの秘密ルール(<code>**/*.jsonl</code>/<code>.env</code>)の<b>マージが必要</b> <b>③</b> 既存 <code>app/src/components/UsageChart.tsx</code>(Phase 2 流用の断片)があるため <b>app/ は非空</b>＝<code>create-expo-app app</code> を直に打てない(一時ディレクトリ生成→マージで温存)。net は web＝<code>localhost:4000</code> / 実機＝LAN <code>192.168.3.12:4000</code>。毎ステップ <code>git status</code> で <code>.env</code>/本物 jsonl を巻き込まない事を確認。`,
+  },
+  {
+    n:58, model:"haiku", phase:"verify",
+    title:"Phase 1 の完了条件と各ステップ確認",
+    body:`検証＝各ステップ後に <code>ls</code>/<code>git status</code>/<code>grep</code> で<b>現物確認</b>(偽完了の再発防止)。Phase 1 グリーン条件: <code>npx tsc --noEmit</code> エラー0 / <code>npx expo export --platform web</code> バンドル成功 / Web か実機で<b>日次表示が出る</b>。最後にサーバ(<code>ENABLE_CORS=true</code> で <code>npm start</code>)と app を繋ぎ、<b>実データ取得</b>まで通す。`,
+  },
+  {
+    n:59, model:"opus", phase:"conclude",
+    title:"結論: UIを確定 → 計画承認のうえ Phase 1 に着手",
+    body:`決定＝<b>①</b> 宙に浮いた実行ログ表示UI(+95行)と <code>.gitignore</code> を<b>単独コミット</b>してツリーをクリーン化(済: <code>c4d4c37</code>) <b>②</b> Phase 1 を段階実装(<b>一時dir生成→マージ</b>で <code>UsageChart.tsx</code> 温存 → <code>app/.git</code> 除去 → 依存 → <code>types/theme/format/storage/api</code> → Settings/Usage 画面 → App.tsx) <b>③</b> <code>tsc</code>/<code>export</code>/実表示で検証。各ステップ後に現物確認。次の一手＝Phase 1 の生成戦略を確定して着手。`,
+  },
   // CARDS_END
 ];
 
