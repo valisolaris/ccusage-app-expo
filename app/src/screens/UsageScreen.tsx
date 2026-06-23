@@ -12,7 +12,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { fetchUsage, ApiError } from '../api';
 import { fmtCost, fmtTokens, fmtPeriodLabel, fmtTime, shortModel } from '../format';
-import { theme } from '../theme';
+import { theme, buildModelColorMap } from '../theme';
 import { Segmented } from '../components/Segmented';
 import { UsageChart } from '../components/UsageChart';
 import type { Settings, UsageRow } from '../types';
@@ -57,6 +57,17 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
   const rows = useMemo<UsageRow[]>(() => [...series].reverse(), [series]);
   // 行内コストバーの基準(期間内の最大コスト)。
   const maxCost = useMemo(() => rows.reduce((m, r) => Math.max(m, r.totalCost || 0), 0) || 1, [rows]);
+  // モデル→色の対応(グラフの積み上げ・凡例・行内ドットで共有)。期間内コスト降順で安定させる。
+  const modelColorMap = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const r of series) {
+      for (const b of r.modelBreakdowns ?? []) {
+        totals.set(b.modelName, (totals.get(b.modelName) ?? 0) + (b.cost ?? 0));
+      }
+    }
+    const ordered = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+    return buildModelColorMap(ordered);
+  }, [series]);
 
   if (!enabled) {
     return (
@@ -135,7 +146,7 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
                   {fmtTime(q.data.fetchedAt)}
                 </Text>
               ) : null}
-              <UsageChart rows={series} period={period} />
+              <UsageChart rows={series} period={period} colorMap={modelColorMap} />
               <View style={styles.listHeadRow}>
                 <Text style={styles.colHead}>{period === 'monthly' ? 'MONTH' : 'DATE'}</Text>
                 <Text style={styles.colHead}>COST</Text>
@@ -153,11 +164,38 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
                   </View>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     <Text style={styles.rowTok}>{fmtTokens(item.totalTokens)}</Text>
-                    <Text style={styles.rowModel}>
-                      {'  '}
-                      {(item.modelsUsed ?? []).map(shortModel).join(' / ')}
-                    </Text>
+                    <Text style={styles.rowMetaDim}> tokens</Text>
                   </Text>
+                  {(item.modelBreakdowns ?? []).length > 0 ? (
+                    <View style={styles.modelList}>
+                      {[...item.modelBreakdowns]
+                        .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))
+                        .map((b) => {
+                          const tok =
+                            (b.inputTokens || 0) +
+                            (b.outputTokens || 0) +
+                            (b.cacheCreationTokens || 0) +
+                            (b.cacheReadTokens || 0);
+                          return (
+                            <View key={b.modelName} style={styles.modelChip}>
+                              <View
+                                style={[
+                                  styles.modelDot,
+                                  { backgroundColor: modelColorMap.get(b.modelName) ?? theme.inkFaint },
+                                ]}
+                              />
+                              <Text style={styles.modelName}>{shortModel(b.modelName)}</Text>
+                              <Text style={styles.modelTok}>{fmtTokens(tok)}</Text>
+                            </View>
+                          );
+                        })}
+                    </View>
+                  ) : (item.modelsUsed ?? []).length > 0 ? (
+                    // 内訳が無いデータでもモデル名だけは出す(旧表示のフォールバック)。
+                    <Text style={styles.rowMetaDim} numberOfLines={1}>
+                      {item.modelsUsed.map(shortModel).join(' / ')}
+                    </Text>
+                  ) : null}
                 </View>
                 <Text style={styles.rowCost}>{fmtCost(item.totalCost)}</Text>
               </View>
@@ -229,7 +267,12 @@ const styles = StyleSheet.create({
   barFill: { height: 6, backgroundColor: theme.amber, borderRadius: 3 },
   rowMeta: { fontFamily: theme.mono, fontSize: 11 },
   rowTok: { color: theme.cyan },
-  rowModel: { color: theme.inkFaint },
+  rowMetaDim: { color: theme.inkFaint },
+  modelList: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4, marginTop: 1 },
+  modelChip: { flexDirection: 'row', alignItems: 'center' },
+  modelDot: { width: 7, height: 7, borderRadius: 3.5, marginRight: 5 },
+  modelName: { color: theme.inkDim, fontFamily: theme.mono, fontSize: 10.5 },
+  modelTok: { color: theme.inkFaint, fontFamily: theme.mono, fontSize: 10.5, marginLeft: 6 },
   rowCost: {
     color: theme.amber,
     fontFamily: theme.mono,
