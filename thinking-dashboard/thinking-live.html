@@ -612,6 +612,67 @@ const BLOCKS = [
     title:"結論: Codex 指摘を反映し Phase 2 を確定",
     body:`採用＝『<b>Metro エイリアス</b>で gradient をネイティブ堅牢化(意匠維持)/ <code>FlatList</code> key でスクロール是正 / <code>baseUrl</code> 正規化 / <code>UsageChart</code> memo化』。見送り＝<code>fmtCostCompact</code> の符号(非負ドメイン)・token in key(local 前提)。<b>偽完了の学習</b>＝「撤去で済む」と決めつけず<b>現物(ブラウザ)で確認</b>したから必須ピアに気付けた。Phase 2 実装・三者レビュー・目視まで完了。コミットはユーザー承認待ち。次は Phase 3。`,
   },
+  {divider:true, tag:"Run 13", q:"Phase 2後の画面修正(デザインTODO)に着手: 日付ラベル重なり/モデル別トークン/棒グラフのモデル色分け/コスト算出元 を分解し実装方針を固める"},
+  {
+    n:72, model:"opus", phase:"decompose",
+    title:"画面修正TODO(Phase 2後)を4点に分解",
+    body:`Phase 2 完了後のデザイン改善要望を4点に整理。<b>(1) Daily の日付ラベル重なり</b>＝日次棒グラフ下の日付が密で潰れる → 日付を<b>縦表示</b>＋グラフを<b>横に拡張</b>(横スクロール)。<b>(2) モデル別トークン</b>＝daily/monthly の各行に<b>モデルごとのトークン数</b>を出す。<b>(3) 棒グラフのモデル色分け</b>＝現状アンバー単色(グラデ廃止経緯あり)を<b>モデルごとに色分け</b>。<b>(4) コスト算出元の確認</b>＝『Cost はトークンから計算か?』というユーザーの疑問への回答(コード変更ではなく調査タスク)。対象は <code>UsageChart.tsx</code> と <code>UsageScreen.tsx</code> が中心。`,
+  },
+  {
+    n:73, model:"sonnet", phase:"hypothesis",
+    title:"必要データは modelBreakdowns に既在・サーバ無改造で足りる",
+    body:`仮説＝(2)(3) に要るモデル内訳は<b>すでに型と実データにある</b>。<code>UsageRow.modelBreakdowns[]</code> が <code>modelName / inputTokens / outputTokens / cacheCreation / cacheRead / cost</code> を持ち、<code>modelsUsed[]</code> も既存。よって<b>サーバAPIは無改造</b>でクライアント表示の問題に閉じる。(1) の日付重なりは <code>react-native-gifted-charts</code> の<b>ラベル回転</b>(<code>rotateLabel</code> / <code>xAxisLabelTextStyle</code>)＋<code>spacing</code> 調整＋日次の<b>横スクロール継続</b>(現状 <code>disableScroll={!dense}</code> で daily はスクロール可)で対応できると見る。`,
+  },
+  {
+    n:74, model:"opus", phase:"branch",
+    title:"『棒グラフのモデル色分け』の表現方式を選ぶ",
+    body:`各棒(=1日/1月)は複数モデルを含むため、色分けの粒度に分岐がある。`,
+    branch:[
+      {chosen:true,  label:"A. 積み上げ棒(stackData)でモデル別コストを色分け", note:"推奨。gifted-charts の stackData で1本をモデル別コストに分割し色を割当。色分け(3)とモデル内訳(2)を1ビジュアルで両立でき情報量が最大。要・安定したモデル→色マップ(theme にパレット追加・未知モデルはフォールバック色)。※採用はユーザー承認待ち。"},
+      {chosen:false, label:"B. 単色棒のまま支配モデルの色だけ反映", note:"代替。実装は軽いが、1日に複数モデルがある実態の内訳が棒に出ず(3)の意図(モデルごとに色)を十分に満たさない。内訳は行テキスト側に寄せる形になる。"},
+    ],
+  },
+  {
+    n:75, model:"opus", phase:"evaluate",
+    title:"地雷の洗い出し＋コスト算出元(#4)への回答",
+    body:`評価。<b>①色マップ</b>＝モデル→色は<b>安定</b>させる(同色が再描画で踊らない)。<code>opus/sonnet/haiku/fable</code> に固定色、未知は <code>shortModel</code> 基準でパレット循環＋フォールバック。<b>②日付ラベル</b>＝縦表示がネイティブと Web 双方で潰れないか <code>expo export</code>＋実機で実証。<b>③行のモデル別トークン</b>＝出し過ぎると密になるので<b>コンパクト</b>(モデル名＋トークンを小さめ)に。<b>④コスト算出元(回答)</b>＝<code>server/src/index.js</code> は <code>ccusage &lt;source&gt; &lt;period&gt; --json</code> を子プロセス実行して<b>JSONをそのまま中継するだけ</b>。コストは<b>ccusage 側</b>が各モデルのトークン(input/output/cache)×モデル別単価で算出しており、<b>server も app も再計算しない</b>。つまり『トークンから計算』は正しいが<b>計算主体は ccusage</b>。`,
+  },
+  {
+    n:76, model:"haiku", phase:"verify",
+    title:"検証方針(画面修正の完了条件)",
+    body:`検証＝<b>①</b> <code>npx tsc --noEmit</code> 0 <b>②</b> <code>expo export --platform web</code> でSVG込みバンドル成功 <b>③</b> 実データで目視: daily の<b>縦ラベル＋横スクロール</b>で日付が読める / 棒の<b>モデル別色分け(積み上げ)</b> / 各行の<b>モデル別トークン</b> / monthly でも同様 / 空状態(codex)も維持 <b>④</b> <code>frontend-design</code> で意匠を計器盤に揃える。仕上げは<b>三者レビュー</b>(<code>codex exec --sandbox read-only</code> &lt; /dev/null ＋ <code>vercel-react-best-practices</code> ＋ Claude)。各ステップ後に <code>git status</code>/現物確認で偽完了を防ぐ。`,
+  },
+  {
+    n:77, model:"opus", phase:"conclude",
+    title:"結論: #4は回答済み・実装は計画提示→承認後に着手",
+    body:`決定＝<b>(4) は調査で回答済み</b>(ccusage がトークン×モデル別単価で算出・中継は無加工)。<b>(1)(2)(3) はコード変更</b>のため、全体方針どおり<b>計画提示→承認</b>後に段階実装する: 日付ラベル縦表示＋横拡張 → <code>theme</code> にモデル色パレット → <code>UsageChart</code> を積み上げ棒へ → 各行にモデル別トークン → <code>frontend-design</code> 仕上げ → tsc/export/実機目視 → 三者レビュー。<b>次の一手</b>＝棒グラフを『積み上げ(A案)』で進めてよいか1点だけ確認し、go を取ってから着手する。`,
+  },
+  {divider:true, tag:"Run 14", q:"画面修正(積み上げ棒/モデル別トークン/日付回転)の第三者レビューを Codex＋vercel＋Claude で実施し、指摘をトリアージ・反映する"},
+  {
+    n:78, model:"opus", phase:"decompose",
+    title:"三者レビューの観点と分担を定義",
+    body:`プロジェクト標準([[orchestration-prefs]] / PLAN §4)の<b>三者レビュー</b>を回す。<b>(a) Codex(read-only)</b>＝<code>codex exec --sandbox read-only &lt; /dev/null</code> をバックグラウンド起動し、差分(<code>UsageChart.tsx</code>/<code>UsageScreen.tsx</code>/<code>theme.ts</code>)を正しさ・React性能・エッジで点検。<b>(b) vercel-react-best-practices</b>＝再レンダ/メモ化/不変ソート等の観点。<b>(c) Claude</b>＝自前精読。観点は『積み上げ stackData の構築』『モデル別コスト/トークン集計』『色マップの安定性』『空配列/部分欠損』『同一ファミリ複数版の色衝突』。`,
+  },
+  {
+    n:79, model:"sonnet", phase:"hypothesis",
+    title:"致命傷は無く、リスクは色の非決定性と部分欠損",
+    body:`仮説＝クラッシュ級は無い(空配列は <code>UsageChart</code> 側で null、<code>modelBreakdowns</code> 欠損も単色フォールバックでツリーは生きる)。残る筋の悪さは<b>①色がコスト順位に依存</b>している点(<code>buildModelColorMap</code> がコスト降順入力の『先頭ファミリ』に固定色を与える実装)。順位が daily/monthly や時間で入れ替わると<b>同じモデルの色が動く</b>恐れ。<b>②積み上げが正コストのみ</b>のため、<b>Σ内訳 &lt; totalCost</b> の部分欠損で棒が実コストより低くなる恐れ。Codex の出力を待って裏取りする。`,
+  },
+  {
+    n:80, model:"opus", phase:"evaluate",
+    title:"Codex Med2/Low3 を採用・見送りに仕分け",
+    body:`Codex 結果は<b>High 0 / Med 2 / Low 3</b>で仮説と一致。<b>採用</b>＝[Med] 色をコスト順から切離し <b>modelName で決定的</b>に(ファミリ色はファミリ内 modelName 最大=新版アンカーに固定→opus-4-8 が常に amber)/ [Med] <b>未帰属コストの補填セグメント</b>(Σ内訳と totalCost の差を中立色 <code>inkFaint</code> で積み増し、棒高=totalCost)/ [Low] フォールバックパレット増量(5→8)/ [Low] <code>modelBreakdowns</code> 欠損時に <code>modelsUsed</code> 名チップへフォールバック。<b>見送り</b>＝[Low] <code>renderItem</code> 内 sort(N≤5で軽微・<code>toSorted</code> は Hermes 非対応リスクのため spread sort 継続)。`,
+  },
+  {
+    n:81, model:"haiku", phase:"verify",
+    title:"反映後の再検証(グリーン)",
+    body:`<code>tsc --noEmit</code> 0。<code>expo export --platform web</code> 成功。中継一時起動(PORT4090)＋<code>dist/</code> 静的サーブ→Playwright で daily 再目視: <b>色は安定</b>(opus 4.8=amber/fable=紫/sonnet=シアン/haiku=緑/opus 4.7=ピンク)・積み上げ/凡例/モデル別トークン健在・<b>コンソールエラー 0</b>。実データは Σ内訳=totalCost だったため<b>補填セグメントは発生せず=回帰なし</b>(防御的修正として温存)。スクショ <code>screenshots/screen-fix-daily-v2.png</code>。サーバ停止しトークン残さず。`,
+  },
+  {
+    n:82, model:"opus", phase:"conclude",
+    title:"結論: Med2＋Low2 反映で確定、残タスクを明示",
+    body:`三者レビュー完了。<b>反映=Med2(色決定化・未帰属補填)＋Low2(パレット増量・名前フォールバック)</b>、<b>見送り=Low1(renderItem sort・理由付)</b>。変更は <code>theme.ts</code>/<code>UsageChart.tsx</code>/<code>UsageScreen.tsx</code> の3ファイルに収束。<b>残タスク</b>＝実機(Android/iOS)目視・コミット(ユーザー承認待ち)・任意で日付ラベルの完全縦化。偽完了防止として各段で <code>tsc</code>/Web目視/現物確認を実施済み。`,
+  },
   // CARDS_END
 ];
 
@@ -715,7 +776,7 @@ document.getElementById("reset").onclick = reset;
 render();
 
 /* ---- 実行ログ（exec-log.js を読み込んで描画） ---- */
-const EXEC_LOG = window.EXEC_LOG || [];
+let EXEC_LOG = window.EXEC_LOG || [];
 function emodelKey(raw){
   if(!raw) return null;
   raw = ("" + raw).toLowerCase();
@@ -796,7 +857,21 @@ function renderExec(){
   });
   if(cc) cc.textContent = used.length + " ラン / " + EXEC_LOG.filter(e => e.type === "tool").length + " ツール実行";
 }
-renderExec();
+if(EXEC_LOG.length){
+  renderExec();
+}else{
+  // フォールバック: <script src> が壊れた1行で全滅した場合に備え、テキストとして取得し直し、
+  // 行ごとに try/catch で復元する（壊れた行だけ捨て、過去ログが丸ごと消えないようにする）。
+  fetch("exec-log.js").then(r => r.ok ? r.text() : "").then(txt => {
+    const recovered = [];
+    txt.split(/\r?\n/).forEach(ln => {
+      const m = ln.match(/^window\.EXEC_LOG\.push\((.*)\);$/);
+      if(m){ try{ recovered.push(JSON.parse(m[1])); }catch(e){} }
+    });
+    if(recovered.length){ EXEC_LOG = recovered; }
+    renderExec();
+  }).catch(() => renderExec());
+}
 </script>
 </body>
 </html>
