@@ -88,7 +88,7 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
     <View style={styles.screen}>
       {/* コンソール: ローディング/エラー中も常に切替できるよう本体の外に置く */}
       <View style={styles.console}>
-        <Segmented caption="SRC" options={SOURCES} value={source} onChange={setSource} />
+        <Segmented options={SOURCES} value={source} onChange={setSource} />
         <Segmented caption="PER" options={PERIODS} value={period} onChange={setPeriod} />
       </View>
 
@@ -154,13 +154,38 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
             </View>
           }
           renderItem={({ item }) => {
-            const pct = Math.max(3, Math.round(((item.totalCost || 0) / maxCost) * 100));
+            const total = item.totalCost || 0;
+            const pct = Math.max(3, Math.round((total / maxCost) * 100));
+            // 横バーも縦棒と同じ colorMap でモデル別に積み上げる(色は凡例/行内ドットと一致)。
+            const segs = [...(item.modelBreakdowns ?? [])]
+              .filter((b) => (b.cost ?? 0) > 0)
+              .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))
+              .map((b) => ({
+                key: b.modelName,
+                value: b.cost ?? 0,
+                color: modelColorMap.get(b.modelName) ?? theme.amber,
+              }));
+            // Σ内訳 < totalCost の不足分は中立色で補い、バー長を totalCost に一致させる。
+            const segSum = segs.reduce((s, x) => s + x.value, 0);
+            if (segs.length && total - segSum > 0.0001) {
+              segs.push({ key: '__rest', value: total - segSum, color: theme.inkFaint });
+            }
+            // 内訳が無い行は単色アンバーにフォールバック。
+            const barSegs = segs.length ? segs : [{ key: '__all', value: 1, color: theme.amber }];
+            const denom = barSegs.reduce((s, x) => s + x.value, 0) || 1;
             return (
               <View style={styles.row}>
                 <Text style={styles.rowDate}>{fmtPeriodLabel(item)}</Text>
                 <View style={styles.rowBody}>
                   <View style={styles.barTrack}>
-                    <View style={[styles.barFill, { width: `${pct}%` }]} />
+                    <View style={[styles.barFill, { width: `${pct}%` }]}>
+                      {barSegs.map((s) => (
+                        <View
+                          key={s.key}
+                          style={{ width: `${(s.value / denom) * 100}%`, backgroundColor: s.color }}
+                        />
+                      ))}
+                    </View>
                   </View>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     <Text style={styles.rowTok}>{fmtTokens(item.totalTokens)}</Text>
@@ -264,7 +289,7 @@ const styles = StyleSheet.create({
   rowDate: { color: theme.ink, fontFamily: theme.mono, fontSize: 13, width: 54 },
   rowBody: { flex: 1, paddingHorizontal: 12, gap: 6 },
   barTrack: { height: 6, backgroundColor: theme.line, borderRadius: 3, overflow: 'hidden' },
-  barFill: { height: 6, backgroundColor: theme.amber, borderRadius: 3 },
+  barFill: { height: 6, flexDirection: 'row', borderRadius: 3, overflow: 'hidden' },
   rowMeta: { fontFamily: theme.mono, fontSize: 11 },
   rowTok: { color: theme.cyan },
   rowMetaDim: { color: theme.inkFaint },

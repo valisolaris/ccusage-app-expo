@@ -7,7 +7,7 @@ interface Option<T extends string> {
 }
 
 interface Props<T extends string> {
-  caption: string; // 左の小見出し(例: SRC / PER)
+  caption?: string; // 左の小見出し(例: PER)。省略時はラベルごと非表示
   options: Option<T>[];
   value: T;
   onChange: (v: T) => void;
@@ -17,7 +17,7 @@ interface Props<T extends string> {
 export function Segmented<T extends string>({ caption, options, value, onChange }: Props<T>) {
   return (
     <View style={styles.group}>
-      <Text style={styles.caption}>{caption}</Text>
+      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
       <View style={styles.opts}>
         {options.map((o) => {
           const active = o.value === value;
