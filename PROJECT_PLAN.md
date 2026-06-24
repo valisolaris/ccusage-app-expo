@@ -1,7 +1,7 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-21(**Phase 2 完了 + Web/Android/iOS 実機目視・グラフ単色化・SDK54整合**。次は Phase 3)
+> 最終更新: 2026-06-24(**Phase 2 + 画面修正(モデル別可視化/横バー色分け/ヘッダ整理)完了・Web/iPhone 実機目視OK → 次は Phase 3**)
 
 ## 0. 重要な前提(必ず最初に読む)
 - **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
@@ -65,6 +65,18 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - ✓ レビュー: **三者実施済**。`vercel-react-best-practices`→`UsageChart` memo化。Codex(read-only)→High(gradient/Metroエイリアス)・Med(FlatList `key` で切替時スクロール是正)・Low(`baseUrl` 正規化で queryKey cache 分裂解消)を反映、`fmtCostCompact` の符号は非負ドメインのため見送り
 - ✓ 追検証(2026-06-21・実機): グラフのグラデーション廃止(単色化)後、**Web / Android(Expo Go・URL手入力)/ iOS(Expo Go・QR)の3経路で目視 OK**。実機対応のため **Expo SDK 56→54 ダウングレード**(`npx expo install --fix` で整合・`tsc` 0・Android ネイティブバンドル HTTP200 でコンパイル確認)。詳細は §8 ログ / ルート `CLAUDE.md`
 
+### Phase 2.5: 画面修正(デザイン改善=モデル別可視化)✅ 実装・Web目視・三者レビュー 完了(2026-06-23)/ 実機目視は残
+2026-06-21 にユーザがタスク2として出した「デザイン改善4点」を実装(Run 13-14)。
+- [x] **① モデル別の色分け(積み上げ棒・A案)**: `UsageChart` を `stackData` 化しモデル別コストで積み上げ＋凡例。色は `theme.buildModelColorMap` が **`modelName` で決定的に割当**(順位変動で色がブレない)。同一ファミリ複数版(`opus-4-7`/`opus-4-8` 併存)はファミリ内最大版アンカーで固定色(opus-4-8 が常に amber)、2つ目以降はフォールバックパレットで別色。未帰属コスト(Σ内訳<totalCost)は中立色で補填。
+- [x] **② モデル別トークン(行内)**: `UsageScreen` 各行に `modelBreakdowns[]` をコスト降順で「色ドット＋shortModel＋トークン(in+out+cache合算)」展開。欠損時は `modelsUsed` 名へフォールバック。
+- [x] **③ Daily 日付ラベル重なり解消**: `rotateLabel`(daily のみ)＋ `barWidth/spacing` 拡張で60°斜め＋横スクロール。gifted-charts 仕様で **60°固定**(厳密縦化は任意の追加課題)。
+- [x] **④ Cost 算出元への回答**: 中継は `ccusage --json` をそのまま返すだけ。コストは **ccusage 側**がモデル別トークン×単価で算出(server/app は再計算しない)。
+- ✓ 三者レビュー(Codex gpt-5.5 read-only ＋ vercel-react-best-practices ＋ Claude): High0/Med2/Low3。反映=[Med]色を `modelName` 決定的に・[Med]未帰属コスト中立補填・[Low]パレット5→8色・[Low]`modelBreakdowns` 欠損時 `modelsUsed` フォールバック。見送り=[Low]renderItem 内 sort(N≤5で軽微/`toSorted` の Hermes 非対応リスク)。
+- ✓ 検証(2026-06-23): `tsc --noEmit` 0 / `expo export --platform web` 成功 / 中継一時起動(PORT4090・`.env`不使用)＋静的サーブ → Playwright で daily/monthly 目視(積み上げ色分け・凡例・モデル別トークン・回転ラベル/コンソールエラー0、`screenshots/screen-fix-*.png`)。
+- [x] **横バー(行内コスト相対バー)もモデル別色分け**(2026-06-24): 単色→`modelColorMap` セグメント積み上げ。縦棒・凡例・行内ドットと一致。Σ内訳<totalCost は中立色補填、内訳ゼロ行は単色アンバー。
+- [x] **ヘッダ小見出し整理**(2026-06-24): `Segmented` の `caption` 任意化で `SRC` 削除(CLAUDE/CODEX 左詰め)。**PER は将来メニュー追加時の並びを揃えるため温存**(ユーザー判断)。
+- [x] **実機目視 OK**(2026-06-24): **Web / iPhone(Expo Go・LAN `http://192.168.3.12:4000`)** で全切替・色分けを確認。`tsc` 0 / 任意の日付ラベル完全縦化のみ残
+
 ### Phase 3: Web 開発フロー + ドキュメント
 - [ ] `ENABLE_CORS=true` での Web 確認手順を整備(QR不要の開発)
 - [ ] `docs/DEVELOPMENT.md`(開発フロー・コマンド・ハマりどころ)/ ルート `README.md`
@@ -116,3 +128,5 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-21: **Phase 2 完了**(source/period 切替＋棒グラフ統合。三者レビュー反映済)。
 - 2026-06-21: 目視フィードバック反映 — 棒グラフの**グラデーション廃止 → 単色アンバー**(commit c021dba)。計画書の表記も是正(cc377fd)。
 - 2026-06-21: **実機対応で Expo SDK 56→54 へダウングレード**。Phase 1 の雛形が先行版 SDK56 を引き、ストア Expo Go(SDK54)が「Project is incompatible」で実機拒否したため。`expo ~54 / RN0.81.5 / React19.1.0`(`npx expo install --fix` で整合)・`tsc` 0・Android バンドル HTTP200。**Web / Android / iOS の3経路で実機目視 OK**。再発防止にルート `CLAUDE.md` を新設(SDK54固定を明記)。次は Phase 3。
+- 2026-06-23: **Phase 2.5 画面修正(デザイン改善4点)完了**(Run 13-14)。モデル別積み上げ棒＋凡例(`buildModelColorMap` で `modelName` 決定的割当・opus-4-8 が常に amber・未帰属コスト中立補填)/ 行内モデル別トークン / Daily 日付60°回転ラベル / Cost 算出は ccusage 側(中継無加工)を回答。三者レビュー(High0/Med2/Low3)反映。`tsc` 0・Web目視(Playwright)エラー0。コミット `e856d77`(feat)/ `3ef1c0f`(docs)。**残=画面修正の実機(Android/iOS)目視**。
+- 2026-06-24: **横バーもモデル別色分け**(`UsageScreen` の行内コスト相対バーを `modelColorMap` セグメント積み上げに)＋**ヘッダ `SRC` 削除**(`Segmented` の caption 任意化・`PER` は将来拡張のため温存)。**Web / iPhone 実機目視 OK**(LAN `192.168.3.12:4000`)。`tsc` 0。次は Phase 3。

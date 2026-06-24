@@ -1,11 +1,11 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-21(**Phase 2 完了 + Web/Android/iOS 実機目視・グラフ単色化・SDK54整合**)
+最終更新: 2026-06-24(**Phase 2 + 画面修正(モデル別可視化/横バー色分け/ヘッダ整理)完了・Web/iPhone 実機目視OK → 次は Phase 3**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
 
-## いまの本当の状態:**Phase 2 実装・目視検証 完了 / 次は Phase 3(Web開発フロー + ドキュメント)**
+## いまの本当の状態:**Phase 2 + 画面修正 完了・Web/iPhone 実機目視OK / 次は Phase 3(Web開発フロー + ドキュメント)**
 
 ### Phase 2 でやったこと(2026-06-21・現物確認済み)
 - **source(claude/codex)・period(daily/monthly)切替**を `UsageScreen` の state にし、`queryKey` に織り込み(切替=自動再取得・軸ごとキャッシュ)。ローディング/エラー中もコンソール行は常時表示。source は claude/codex の2つに確定(opencode 除外)。
@@ -19,6 +19,24 @@
 - **Expo SDK 56 → 54 へダウングレード**: 実機 Expo Go(ストア最新=**SDK54**)が SDK56 を「Project is incompatible」で拒否したため。`expo ~54 / RN 0.81.5 / React 19.1.0 / react-native-svg 15.12.1 / expo-linear-gradient ~15.0.8 / expo-secure-store ~15.0.8 / TS 5.9`(`npx expo install --fix` で整合)。`tsc` 0 / Android ネイティブバンドル HTTP200(約6.4MB)でコンパイル成功。
 - **実機目視 完了**: **Web(localhost)・Android(Expo Go・`exp://<IP>:8081` 手入力)・iOS(Expo Go・QR)** の3経路で起動・表示を確認(ユーザー目視 OK)。
 - **再発防止**: ルート `CLAUDE.md` を新設し「**Expo SDK は 54 固定**(上げると実機 Expo Go で動かない)」を明記。
+
+### 2026-06-23 追記(画面修正=モデル別可視化 + 三者レビュー反映)
+2026-06-21 にユーザがタスク2として出した「デザイン改善4点」を実装し、Web目視・三者レビュー・コミットまで完了(Run 13-14)。
+- **① モデル別の色分け(積み上げ棒・A案)**: `UsageChart` を `stackData` 化し、モデル別コストで積み上げ＋凡例。色は `theme.buildModelColorMap` が **`modelName` で決定的に割当**(コスト順位が動いても色がブレない)。同一ファミリ複数版(`opus-4-7` と `opus-4-8` が実データに併存)はファミリ内最大版をアンカーにファミリ固定色(opus-4-8 が常に amber)、2つ目以降はフォールバックパレットで必ず別色。**未帰属コスト**(Σ内訳<totalCost)は中立色セグメントで補填。
+- **② モデル別トークン(行内)**: `UsageScreen` 各行に `modelBreakdowns[]` をコスト降順で「色ドット＋shortModel＋トークン数(in+out+cache合算)」展開(daily/monthly 共通)。欠損時は `modelsUsed` 名へフォールバック。
+- **③ Daily 日付ラベルの重なり解消**: `UsageChart` に `rotateLabel`(daily のみ)＋ `barWidth/spacing` 拡張で60°斜め表示＋横スクロール。**注**: gifted-charts の `rotateLabel` は仕様で **60°固定**(厳密な縦化は任意の追加課題)。
+- **④ Cost 算出元への回答**: `server/src/index.js` は `ccusage <source> <period> --json` を子プロセス実行し **JSON をそのまま中継するだけ**。コストは **ccusage 側**がモデル別トークン×単価で算出。server も app も再計算しない。
+- **三者レビュー(Codex gpt-5.5 read-only ＋ vercel-react-best-practices ＋ Claude)**: High0 / Med2 / Low3。反映=[Med]色を `modelName` で決定的に・[Med]未帰属コスト中立補填・[Low]フォールバックパレット5→8色・[Low]`modelBreakdowns` 欠損時 `modelsUsed` フォールバック。見送り=[Low]renderItem 内 sort(N≤5で軽微/`toSorted` は Hermes 非対応リスク)。
+- **検証**: `tsc --noEmit` 0 / `expo export --platform web` 成功 / テストトークンで中継一時起動(PORT4090・`.env`不使用)＋`dist/` 静的サーブ → Playwright で daily/monthly 目視(積み上げ色分け・凡例・モデル別トークン・回転ラベル/コンソールエラー0、`screenshots/screen-fix-*.png`)。レビュー反映後も再目視で色安定・エラー0。
+- **変更ファイル**: `app/src/theme.ts`(色パレット＋`buildModelColorMap`)・`app/src/components/UsageChart.tsx`(積み上げ＋回転ラベル＋凡例)・`app/src/screens/UsageScreen.tsx`(色マップ生成→Chart へ渡す＋行内モデル別トークン)。
+- **コミット**: `e856d77` feat(app) 画面修正＋レビュー反映 / `3ef1c0f` docs(thinking) Run13-14。
+- **実機目視 OK(2026-06-24)**: Web/iPhone で確認(下記 2026-06-24 追記)。任意で日付ラベルの完全縦化のみ残。
+
+### 2026-06-24 追記(横バー色分け・ヘッダ整理 + Web/iPhone 実機目視OK)
+- **行内の横バー(コスト相対バー)もモデル別色分け**: 単色アンバーをやめ、`modelBreakdowns` をコスト降順で `modelColorMap` のセグメント積み上げに(縦棒・凡例・行内ドットと完全一致)。Σ内訳<totalCost の不足分は中立色 `theme.inkFaint` で補填、内訳ゼロ行は単色アンバーにフォールバック。`UsageChart`(縦棒)と同一の色ロジック。
+- **ヘッダの小見出し整理**: `Segmented` の `caption` を任意化し、source 切替の `SRC` を削除(CLAUDE/CODEX が左詰め)。**PER は将来メニュー追加時の並びを揃えるため温存**(ユーザー判断)。
+- **実機目視 OK(2026-06-24)**: **Web(localhost)・iPhone(Expo Go・LAN `http://192.168.3.12:4000`)** で、横バーのモデル別色分け/縦棒/日付60°回転/DAILY⇔MONTHLY/CLAUDE⇔CODEX を確認。`tsc --noEmit` 0。
+- 変更ファイル: `app/src/screens/UsageScreen.tsx`(横バー積み上げ)・`app/src/components/Segmented.tsx`(caption 任意化)。
 
 ### 実在するもの(ディスク確認済み)
 - `server/` … 中継サーバ。`npm install` 済み・信頼性版 `index.js`(Bearer + timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー HTTP 分離 / 60秒キャッシュ+上限+掃除 / in-flight 合流 / logger / LAN URL 表示 / CORS オプトイン)。Codex 第三者レビュー反映済み。**全検証 PASS**。
@@ -43,7 +61,9 @@
 ```
 
 ## 次にやること
-`PROJECT_PLAN.md` の **Phase 3(Web開発フロー整備 + `docs/DEVELOPMENT.md`/ルート `README.md`)**。各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
+`PROJECT_PLAN.md` の **Phase 3(Web開発フロー整備 + `docs/DEVELOPMENT.md`/ルート `README.md`)**。
+
+各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 
 ## 環境メモ
 Windows 11 / Node v24.15.0 / npm 11.12.1。PCの LAN IP は **`192.168.3.12`**(起動時ログの LAN URL を使う)。git は master のみ・remote 無し(thinking-dashboard も親リポが直接追跡=ネスト git 無し)。
