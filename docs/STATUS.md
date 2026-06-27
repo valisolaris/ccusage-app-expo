@@ -1,6 +1,6 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-27(**MVP(Phase 0-3)完了。将来オプションの weekly に続き session / blocks 期間タブも実装=三者レビュー反映・Web/iPhone 実機目視OK・`tsc` 0**)
+最終更新: 2026-06-27(**MVP(Phase 0-3)完了。将来オプションの weekly / session / blocks 期間タブに続き、グラフに累積コスト折れ線(`BARS ⇄ CUMUL` トグル)を追加=三者レビュー反映・Web/iPhone 実機目視OK・`tsc` 0**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
@@ -65,6 +65,15 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - **検証**: `tsc --noEmit` 0 / `expo export --platform web` 成功(431 modules)/ テストトークンで中継一時起動(PORT4090・`.env`不使用)＋`dist/` 静的サーブ → Playwright で5タブ(daily/weekly/monthly のデグレ無し・session 17件＋ヒント・blocks 45枠＋LIVE 予測)を目視、コンソールエラー0(`screenshots/sb-*.png`)。**iPhone 実機目視 OK**(ユーザー確認・LIVE/ヒント/5タブ)。
 - 変更ファイル: `app/src/types.ts`・`app/src/usage.ts`(新規)・`app/src/format.ts`・`app/src/screens/UsageScreen.tsx`・`app/src/components/UsageChart.tsx`・`app/src/components/Segmented.tsx`。中継 `server` は `VALID_PERIODS` 既対応で**変更不要**。
 
+### 2026-06-27 追記(累積コスト折れ線 = グラフ第2弾 + 三者レビュー + Web/iPhone 実機目視OK)
+将来オプションだった **累積コスト折れ線(グラフ第2弾)** を本実装。グラフ上部に **`BARS ⇄ CUMUL` トグル**を新設し、1つのグラフ領域で「期間別の積み上げ棒」と「累積コスト折れ線」を切替可能に。
+- **見せ方の確定(ユーザー選択)**: トグル / 上下に並べる / 2軸重ね の3案から **トグルを採用**。1グラフ1軸なので**累積線(終点=合計)と個別棒のスケール衝突を回避**でき、狭い実機でも読める・実装が軽い。
+- **実装は `app/src/components/UsageChart.tsx` 単独**(画面/型/サーバは不変)。ローカル state `mode`(既定 `bars`)＋ `react-native-gifted-charts` の `LineChart`(`expo-linear-gradient` は導入済=新規依存なし)。累積は `totalCost` を時系列昇順で足し上げた**単調増加の単一線**(過去のグラデ廃止に合わせ**面塗りなしのプレーン線**)。トグル意匠は既存 `Segmented`(アンバー下線)に統一。期間/source 切替時は `FlatList` リマウントで自然と `bars` に戻る。凡例(モデル別色)は積み上げ棒のときだけ表示(累積は単一線のため非表示)。
+- **罠**: `LineChart` のラベル距離 prop は `BarChart` と異なり `labelsDistanceFromXaxis` ではなく **`xAxisLabelsVerticalShift`**(`tsc` が検出)。本数が多い期間(daily/session/blocks)はデータ点を非表示にして線だけ、少ない期間(weekly/monthly)は小ドット表示。
+- **三者レビュー(Codex gpt-5.5 read-only ＋ `vercel-react-best-practices` ＋ Claude)**: 重大0。反映=[Med]累積和が `?? 0` のみで **NaN/Infinity を素通し→以降の点が全崩れの恐れ** → `Number.isFinite` ガードに堅牢化 / [Low]最大値を「最後の累積値」(非負前提)でなく**走査中の最大**に＋累積データと最大値を**単一 memo に集約**(有限数化と重複削減を同時に)。見送り=[Low]`['bars','cumul']` の毎レンダ生成(N=2 で実害なし・既存の `SOURCES/PERIODS` も同様)。`LineChart` props 誤用なし・空配列ガード(`rows.length===0`)・5タブ state リセット(`FlatList key`)も意図通りと Codex 確認。
+- **検証**: `tsc --noEmit` 0 / `expo export --platform web` 成功(423 modules)/ テストトークンで中継一時起動(PORT4090・`.env`不使用)＋`dist/` 静的サーブ → Playwright で **5タブとも `BARS ⇄ CUMUL` を目視**(daily=単調線・終点=合計・Y軸 `$0→$1.1k`・凡例消 / weekly=6点ドット / monthly=2点 / session=17件 / blocks=45枠で **LIVE 温存**)、**コンソールエラー0**・既存デグレ無し(`screenshots/cumul-*.png`)。**レビュー反映後も再目視グリーン**。**iPhone 実機目視 OK**(ユーザー確認・`CUMUL`/`BARS` 切替)。
+- 変更ファイル: `app/src/components/UsageChart.tsx`(のみ)。**画面/型/中継サーバは不変**。
+
 ### 実在するもの(ディスク確認済み)
 - `server/` … 中継サーバ。`npm install` 済み・信頼性版 `index.js`(Bearer + timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー HTTP 分離 / 60秒キャッシュ+上限+掃除 / in-flight 合流 / logger / LAN URL 表示 / CORS オプトイン)。Codex 第三者レビュー反映済み。**全検証 PASS**。
 - `app/` … **Expo(SDK54 / RN0.81 / React19.1)ビューア一式**。`types/theme/format/storage/api` + `screens/SettingsScreen` + `screens/UsageScreen` + `App.tsx`。設定画面(URL+トークン)→ `/api/usage` を react-query で取得し、合計+日次を表示。トークンは SecureStore(Web は AsyncStorage フォールバック)、pull-to-refresh・401/タイムアウト等のエラー表示つき。UI は「消費メーター/計器盤」(mono 数値・コスト相対バー・アンバー/シアン2軸)。`src/components/UsageChart.tsx` は Phase 2 用に tsconfig で除外中。
@@ -72,7 +81,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - ドキュメント … ルート `README.md`(概要・クイックスタート)/ `docs/DEVELOPMENT.md`(開発フロー・コマンド・ハマりどころ)/ `PROJECT_PLAN.md`(計画)/ 本 `STATUS.md`(現況)。
 
 ### まだ無いもの(=将来オプションのみ)
-- 累積コストの折れ線(グラフ第2弾)・複数PC集約(**weekly / session / blocks は 2026-06-27 に実装済み**)
+- 複数PC集約(**weekly / session / blocks タブ・累積コスト折れ線は 2026-06-27 に実装済み**)
 - Tailscale 外出先アクセス(クラウド保管ではなく自宅LANへの安全な通り道)
 
 ## Phase 1 検証結果(2026-06-21)
@@ -88,7 +97,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 ```
 
 ## 次にやること
-MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブを追加実装済み)。次は **将来オプション**(`PROJECT_PLAN.md`「将来(オプション)」)から選ぶ: 累積コスト折れ線(グラフ第2弾)・Tailscale 外出先アクセス・複数PC集約。
+MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コスト折れ線を追加実装済み)。次は残る **将来オプション**(`PROJECT_PLAN.md`「将来(オプション)」)から選ぶ: Tailscale 外出先アクセス・複数PC集約。
 
 各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 

@@ -1,7 +1,7 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-27(**MVP(Phase 0-3)完了 + 将来オプションの weekly / session / blocks 期間タブを追加実装(三者レビュー反映・Web/iPhone 実機目視OK)。残は将来オプション**)
+> 最終更新: 2026-06-27(**MVP(Phase 0-3)完了 + 将来オプションの weekly / session / blocks 期間タブ・累積コスト折れ線(`BARS ⇄ CUMUL` トグル)を追加実装(三者レビュー反映・Web/iPhone 実機目視OK)。残は将来オプション=Tailscale / 複数PC集約**)
 
 ## 0. 重要な前提(必ず最初に読む)
 - **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
@@ -84,7 +84,7 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 
 ### 将来(オプション)
 - Tailscale で外出先アクセス(クラウド保管ではなく自宅LANへの安全な通り道)
-- 累積コストの折れ線(グラフ第2弾)/ 複数PC集約(**weekly / session / blocks タブは 2026-06-27 に実装済み**)
+- 複数PC集約(**weekly / session / blocks タブ・累積コスト折れ線(グラフ第2弾)は 2026-06-27 に実装済み**)
 
 ## 4. 実装オーケストレーション方針
 - 並列可能なタスクはエージェントで**並列実行**。
@@ -132,4 +132,5 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-24: **横バーもモデル別色分け**(`UsageScreen` の行内コスト相対バーを `modelColorMap` セグメント積み上げに)＋**ヘッダ `SRC` 削除**(`Segmented` の caption 任意化・`PER` は将来拡張のため温存)。**Web / iPhone 実機目視 OK**(LAN `192.168.3.12:4000`)。`tsc` 0。次は Phase 3。
 - 2026-06-27: **Phase 3 完了**。Web 開発フロー(`ENABLE_CORS=true` + `expo start --web`、QR不要)を**実起動で再現確認**(中継 CORS: プリフライト204 / 別オリジン GET 200、Expo dev server bundle 437 modules / HTTP200・テストトークンで `.env` 不使用)。`docs/DEVELOPMENT.md`(全体像・起動2経路・コマンド表・ハマりどころ・検証作法・秘密ガード)とルート `README.md`(概要・アーキ図・できること・クイックスタート・セキュリティ)を新規作成。**MVP(Phase 0-3)一通り完了**。残は将来オプション(Tailscale 外出先 / weekly・session・blocks タブ / 累積コスト折れ線 / 複数PC集約)。
 - 2026-06-27: **weekly(週次)期間タブ追加**(将来オプションから前倒し実装)。期間スイッチを DAILY/WEEKLY/MONTHLY の3択に。app 4ファイル(`types.ts` の `UsageRow.week` / `format.ts` の `fmtPeriodLabel` 週対応 / `UsageScreen.tsx` の `PeriodSel`・`PERIODS`・unit・列見出し・`keyExtractor` / `UsageChart.tsx` の period prop・`shortLabel`)。中継 `VALID_PERIODS` は既に対応済みで変更不要。**三者レビュー**(Codex read-only＋`vercel-react-best-practices`＋Claude)重大0、反映=[Med]`UsageChart` の `dense` とスクロール可否を分離し weekly もスクロール可(長期履歴での見切れ防止)・[Low]stale コメント。**Web/iPhone 実機目視 OK**(週次バー6週・`6 weeks`・WEEK列・週ラベル `6/7`・積み上げ色一致・デグレ無し)。`tsc` 0。
+- 2026-06-27: **累積コスト折れ線(グラフ第2弾)追加**。グラフ上部に **`BARS ⇄ CUMUL` トグル**(意匠は `Segmented` に統一)を新設し、1グラフ領域で「期間別の積み上げ棒」⇄「累積コスト折れ線(`totalCost` を時系列昇順で足し上げた単調増加の単一線・終点=合計)」を切替。見せ方は**トグル/上下並べ/2軸重ねの3案からトグルを採用**(1グラフ1軸でスケール衝突回避・実機可読・軽量)。実装は **`app/src/components/UsageChart.tsx` 単独**(画面/型/中継サーバは不変)。`LineChart` のラベル距離は `xAxisLabelsVerticalShift`(`BarChart` と prop 名違い)。**三者レビュー**(Codex `gpt-5.5` read-only＋`vercel-react-best-practices`＋Claude)重大0、反映=[Med]累積和に `Number.isFinite` ガード(NaN/Infinity で全崩れ防止)・[Low]最大値を走査中の最大に＋累積を単一 memo に集約。見送り=[Low]`['bars','cumul']` 毎レンダ生成(N=2)。`tsc` 0 / web 423 modules / Playwright で**5タブとも BARS⇄CUMUL を目視**(エラー0・デグレ無し・`screenshots/cumul-*.png`)・**反映後も再目視グリーン**。**Web/iPhone 実機目視 OK**。残る将来オプション=Tailscale 外出先・複数PC集約。
 - 2026-06-27: **session / blocks 期間タブ追加**。期間スイッチを DAILY/WEEKLY/MONTHLY/SESSION/BLOCKS の5択に(`Segmented` に `spread` prop=均等割付を追加し段を分けて実機幅対応)。実データ調査が起点: **session** は `UsageRow` とほぼ同形(`sessionId`/`lastActivity` 追加)、**blocks** は別構造(`costUSD`/`tokenCounts`/`models`/`modelBreakdowns`無し/`totals`無し/`isGap`/`isActive`+active のみ `burnRate`/`projection`)。**正規化レイヤ `app/src/usage.ts`(新規)** で `selectSeries`(blocks を gap 除外＋`UsageRow` 化)/ `selectTotals`(blocks のみ自前集計・正規化済み series 再利用)。blocks は2段ラベル＋単色＋**active 枠に `● LIVE`＋着地予測/残り/燃焼レート**、session は**識別ヒント**(`format.sessionHint`)。中継 `VALID_PERIODS` 既対応で変更不要。**三者レビュー**(Codex read-only＋`vercel-react-best-practices`＋Claude)重大0、反映=[Med]session の日付解析を `parseInt` 堅牢化(`6/NaN` 防止)＋識別ヒント・[Low]`totals` メモ化＋二重正規化回避。見送り=[Low]`renderItem`/`ListHeaderComponent` 参照不安定(既存パターン)。**実機(dev)で発覚したバグ**=同一 `sessionId:"subagents"` 複数返り(OMC subagent)で FlatList key 重複 React 警告 → keyExtractor/行内 map を位置 index で一意化、dev Web＋再現スタブで消滅確認(production export では再現せず実機のみ)。**Web/iPhone 実機目視 OK**(5タブ・session 17件＋ヒント・blocks 45枠＋LIVE・デグレ無し)。`tsc` 0 / web 431 modules。
