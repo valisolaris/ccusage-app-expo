@@ -1,6 +1,6 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-27(**Tailscale 外出先アクセス対応=中継は元々 `0.0.0.0` 待受で通る前提を確認し、起動ログの LAN/Tailscale 分類(表示専用・bind 不変)＋`docs/REMOTE-ACCESS.md` 新規。二者レビュー反映・`tsc` 0。**実地の外出先接続検証も成功(ユーザー実機・2026-06-27)=Tailscale 完了**。残る将来オプション=複数PC集約のみ**)
+最終更新: 2026-06-27(**CODEX タブ本対応=ユーザー指摘「CODEX がエラーのまま」を究明。真因は中継 ccusage(15.10)本体に codex サブコマンド無し(`@ccusage/codex` は deprecated→**ccusage@20 本体統合**)。中継を 20.0.14 に上げ `runUsage` を常に `[source,period]` 化(20.x 無印 daily 横断デグレ回避)＋codex は daily/monthly/session のみ 400 ガード、app は codex 正規化(costUSD→totalCost・単色)＋period 3択フォールバック。三者レビュー High0・`tsc` 0・Web目視OK。実機目視はユーザー。残る将来オプション=複数PC集約のみ**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
@@ -83,6 +83,14 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - **検証**: テストトークンで中継一時起動(PORT4090・`.env`不使用)→ 起動ログは **LAN 行のみ・`Tailscale :` 行なし**(Tailscale 未導入=従来どおり=**デグレ無し**)・`/health` 200。`tsc --noEmit` 0。**実地の外出先接続検証(モバイル回線でアプリ→中継)も成功**(ユーザー実機・2026-06-27)。
 - 変更ファイル: `server/src/index.js`・`app/src/screens/SettingsScreen.tsx`・`server/.env.example`・`docs/REMOTE-ACCESS.md`(新規)・`docs/DEVELOPMENT.md`・`README.md`。
 
+### 2026-06-27 追記(CODEX タブ本対応 = ccusage@20 へ移行)
+ユーザー指摘「CODEX タブがエラーのまま」を究明・解消。**真因は『ログ未保有』ではなく、中継の ccusage(15.10.0)本体に codex サブコマンドが無かったこと**(過去ログの「`ccusage codex` が 500=ログ未保有」は誤判断と是正)。codex 集計は別パッケージ `@ccusage/codex` にあったが **deprecated → ccusage@20 本体へ統合**済みと判明。
+- **中継 `server`**: ccusage を **15.10.0 → 20.0.14** にアップグレード。`runUsage` を**常に `[source, period, '--json']`**(= `ccusage claude/codex <period>`)に統一。⚠️ 20.x は**無印 `ccusage daily` が全CLI横断集計**に変わったため、claude も明示サブコマンド化しないと codex 等が混入してデグレする。codex は **daily/monthly/session のみ**対応(weekly/blocks は ccusage 非対応)なので `CODEX_PERIODS` で **400 ガード**を追加。
+- **app**: `usage.ts` に `codexToRow`(codex の `costUSD→totalCost`・`models`オブジェクト→`modelsUsed`・**`modelBreakdowns` 空=単色フォールバック**)を新設し、`selectSeries`/`selectTotals` に `source` 引数。`UsageScreen` は **codex 選択時に period を daily/monthly/session に絞り**、source 切替で非対応 period を daily にフォールバック(effect でなくイベント処理)。codex は per-model コストを持たないため**色分けはせず単色**(再計算しない方針)。`types.ts` に `RawCodexRow` 追加。
+- **三者レビュー**(Codex gpt-5.5 read-only xhigh ＋ `vercel-react-best-practices` ＋ Claude): **High0**。反映=[Med]`server/README.md` に codex の period 制約明記・[Low]`UsageData` に「codex 時は `RawCodexRow` が入る/`usage.ts` 経由で読む」注記。見送り=[Low]`since/until` は **20.x も `YYYYMMDD`**(中継は正しい=Codex の推測外れ)・[Low]型キャストは `usage.ts` に隔離済・[Low]`periodOptions`/`changeSource` の毎レンダ生成は `Segmented` 非 memo で安定化しても無意味。
+- **検証**: `tsc --noEmit` 0 / `expo export --platform web` 成功(431 modules)/ テストトークンで中継一時起動(PORT4090・`.env`不使用)→ curl で **claude daily/blocks=200・codex daily/monthly/session=200・codex weekly/blocks=400** を確認 → Playwright で **claude 5タブ(モデル色分け維持=デグレ無)・codex 3タブ(単色・$207.94/21日)・codex session 107件(識別ヒント・key重複警告無し)・コンソールエラー0**。**実機目視はユーザー**。
+- 変更ファイル: `server/package.json`(ccusage 20)・`server/src/index.js`・`server/README.md`・`app/src/types.ts`・`app/src/usage.ts`・`app/src/screens/UsageScreen.tsx`。
+
 ### 実在するもの(ディスク確認済み)
 - `server/` … 中継サーバ。`npm install` 済み・信頼性版 `index.js`(Bearer + timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー HTTP 分離 / 60秒キャッシュ+上限+掃除 / in-flight 合流 / logger / LAN URL 表示 / CORS オプトイン)。Codex 第三者レビュー反映済み。**全検証 PASS**。
 - `app/` … **Expo(SDK54 / RN0.81 / React19.1)ビューア一式**。`types/theme/format/storage/api` + `screens/SettingsScreen` + `screens/UsageScreen` + `App.tsx`。設定画面(URL+トークン)→ `/api/usage` を react-query で取得し、合計+日次を表示。トークンは SecureStore(Web は AsyncStorage フォールバック)、pull-to-refresh・401/タイムアウト等のエラー表示つき。UI は「消費メーター/計器盤」(mono 数値・コスト相対バー・アンバー/シアン2軸)。`src/components/UsageChart.tsx` は Phase 2 用に tsconfig で除外中。
@@ -106,7 +114,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 ```
 
 ## 次にやること
-MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスを追加実装済み)。残る **将来オプション**は **複数PC集約** のみ(`PROJECT_PLAN.md`「将来(オプション)」)。Tailscale は実地の外出先接続検証も成功し **完了**。
+MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスを追加実装済み)。残る **将来オプション**は **複数PC集約** のみ(`PROJECT_PLAN.md`「将来(オプション)」)。Tailscale は実地の外出先接続検証も成功し **完了**。さらに 2026-06-27、ユーザー指摘の **CODEX タブのエラーを本対応(ccusage@20 移行)で解消**(実機目視のみユーザー側で残)。
 
 各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 
