@@ -13,13 +13,35 @@ export interface ModelBreakdown {
   cost: number;
 }
 
-// daily / weekly / monthly 共通の集計行。
-// daily は date("YYYY-MM-DD")、weekly は week(週開始日 "YYYY-MM-DD")、
-// monthly は month("YYYY-MM")を持つ(UsageChart.tsx / fmtPeriodLabel が三者対応)。
+// 進行中(active)の 5 時間ブロックにだけ存在する燃焼レート / 着地予測。
+export interface BlockBurnRate {
+  tokensPerMinute: number;
+  tokensPerMinuteForIndicator: number;
+  costPerHour: number;
+}
+export interface BlockProjection {
+  totalTokens: number;
+  totalCost: number;
+  remainingMinutes: number;
+}
+
+// 全期間で共通の集計行(画面/グラフはこの形だけ見る)。
+// 期間ごとに「キー」だけが変わる:
+//   daily=date("YYYY-MM-DD") / weekly=week(週開始日) / monthly=month("YYYY-MM")
+//   session=sessionId + lastActivity("YYYY-MM-DD")
+//   blocks=blockStart/blockEnd(ISO・5時間枠)+ isActive。blocks は modelBreakdowns を持たない。
+// blocks は ccusage の RawBlock を usage.ts の selectSeries() でこの形へ正規化する。
 export interface UsageRow {
   date?: string;
   week?: string;
   month?: string;
+  sessionId?: string;
+  lastActivity?: string;
+  blockStart?: string;
+  blockEnd?: string;
+  isActive?: boolean;
+  burnRate?: BlockBurnRate | null;
+  projection?: BlockProjection | null;
   inputTokens: number;
   outputTokens: number;
   cacheCreationTokens: number;
@@ -28,6 +50,30 @@ export interface UsageRow {
   totalCost: number;
   modelsUsed: string[];
   modelBreakdowns: ModelBreakdown[];
+}
+
+// ccusage blocks --json の 1 要素(生データ)。他期間と構造が違う:
+// costUSD(≠totalCost)/ tokenCounts(キー名違い)/ models(≠modelsUsed)/ modelBreakdowns 無し /
+// isGap(空白枠)/ isActive(進行中)。usage.ts で UsageRow に正規化する。
+export interface RawBlock {
+  id: string;
+  startTime: string;
+  endTime: string;
+  actualEndTime: string;
+  isActive: boolean;
+  isGap: boolean;
+  entries: number;
+  tokenCounts: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheCreationInputTokens: number;
+    cacheReadInputTokens: number;
+  };
+  totalTokens: number;
+  costUSD: number;
+  models: string[];
+  burnRate: BlockBurnRate | null;
+  projection: BlockProjection | null;
 }
 
 export interface UsageTotals {
@@ -39,12 +85,15 @@ export interface UsageTotals {
   totalCost: number;
 }
 
-// ccusage <period> --json の data 部。期間で配列キーが変わる(daily/weekly/monthly)。
+// ccusage <period> --json の data 部。期間で配列キーが変わる。
+// blocks は totals を返さない(usage.ts の selectTotals が自前集計)ため totals は optional。
 export interface UsageData {
   daily?: UsageRow[];
   weekly?: UsageRow[];
   monthly?: UsageRow[];
-  totals: UsageTotals;
+  sessions?: UsageRow[];
+  blocks?: RawBlock[];
+  totals?: UsageTotals;
 }
 
 // 中継サーバの返却 payload。

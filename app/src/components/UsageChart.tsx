@@ -7,22 +7,32 @@ import type { Period, UsageRow } from '../types';
 
 interface Props {
   rows: UsageRow[]; // 時系列昇順(古い→新しい)。最新が右に来る
-  period: Extract<Period, 'daily' | 'weekly' | 'monthly'>;
+  period: Period;
   colorMap: Map<string, string>; // modelName → 色(UsageScreen で生成・凡例/行内ドットと共有)
 }
 
 // gifted-charts の stack 要素(天面のみ角丸にするため radius を任意で持たせる)。
 type Seg = { value: number; color: string; borderTopLeftRadius?: number; borderTopRightRadius?: number };
 
-// "2026-05-27" -> "5/27" / "2026-05" -> "5月"
-function shortLabel(row: UsageRow, period: Props['period']): string {
+// X 軸ラベル。daily/weekly/session date -> "5/27" / monthly -> "5月" / blocks -> "5/27"(枠開始日)
+function shortLabel(row: UsageRow, period: Period): string {
   if (period === 'monthly') {
     const m = (row.month ?? '').split('-')[1];
     return m ? `${Number(m)}月` : (row.month ?? '');
   }
-  const src = period === 'weekly' ? (row.week ?? '') : (row.date ?? '');
+  if (period === 'blocks') {
+    const d = row.blockStart ? new Date(row.blockStart) : null;
+    return d && !isNaN(d.getTime()) ? `${d.getMonth() + 1}/${d.getDate()}` : '';
+  }
+  const src =
+    period === 'weekly'
+      ? (row.week ?? '')
+      : period === 'session'
+        ? (row.lastActivity ?? '')
+        : (row.date ?? '');
   const parts = src.split('-');
-  return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : src;
+  // 日が ISO 日時で来ても parseInt が数値部だけ拾う(6/NaN を防ぐ)。
+  return parts.length === 3 ? `${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}` : src;
 }
 
 // rows は呼び出し側で useMemo 済み(安定参照)。クエリ状態(isRefetching/cached)の
@@ -58,15 +68,22 @@ function UsageChartBase({ rows, period, colorMap }: Props) {
 
   if (rows.length === 0) return null;
 
-  // 日次は本数が多い。日付を縦表示にして棒を横へ広げ、横スクロールで全日読めるようにする。
-  const dense = period === 'daily';
-  // 週次も履歴が伸びると本数が増えるため、月次以外はスクロール許可(scrollToEnd で最新側を表示)。
+  // daily/session/blocks は本数が多い。ラベルを縦表示にして棒を細く詰め、横スクロールで全件読めるように。
+  const dense = period === 'daily' || period === 'session' || period === 'blocks';
+  // 履歴が伸びると本数が増えるため、月次以外はスクロール許可(scrollToEnd で最新側を表示)。
   const scrollable = period !== 'monthly';
   const legend = [...colorMap.entries()];
+  // blocks はモデル別内訳が無く単色。session はモデル別。それ以外は時系列。
+  const caption =
+    period === 'blocks'
+      ? 'COST · 5H BLOCKS'
+      : period === 'session'
+        ? 'COST · BY SESSION'
+        : 'COST TREND · BY MODEL';
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.caption}>COST TREND · BY MODEL</Text>
+      <Text style={styles.caption}>{caption}</Text>
       <BarChart
         stackData={stackData}
         height={150}

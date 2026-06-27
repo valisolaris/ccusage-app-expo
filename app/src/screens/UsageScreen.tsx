@@ -11,10 +11,20 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { fetchUsage, ApiError } from '../api';
-import { fmtCost, fmtTokens, fmtPeriodLabel, fmtTime, shortModel } from '../format';
+import {
+  fmtCost,
+  fmtTokens,
+  fmtPeriodLabel,
+  fmtBlockParts,
+  fmtRemaining,
+  fmtTime,
+  shortModel,
+  sessionHint,
+} from '../format';
 import { theme, buildModelColorMap } from '../theme';
 import { Segmented } from '../components/Segmented';
 import { UsageChart } from '../components/UsageChart';
+import { selectSeries, selectTotals } from '../usage';
 import type { Settings, UsageRow } from '../types';
 
 interface Props {
@@ -23,7 +33,7 @@ interface Props {
 }
 
 type SourceSel = 'claude' | 'codex';
-type PeriodSel = 'daily' | 'weekly' | 'monthly';
+type PeriodSel = 'daily' | 'weekly' | 'monthly' | 'session' | 'blocks';
 
 const SOURCES: { value: SourceSel; label: string }[] = [
   { value: 'claude', label: 'CLAUDE' },
@@ -33,7 +43,24 @@ const PERIODS: { value: PeriodSel; label: string }[] = [
   { value: 'daily', label: 'DAILY' },
   { value: 'weekly', label: 'WEEKLY' },
   { value: 'monthly', label: 'MONTHLY' },
+  { value: 'session', label: 'SESSION' },
+  { value: 'blocks', label: 'BLOCKS' },
 ];
+
+const UNITS: Record<PeriodSel, string> = {
+  daily: 'days',
+  weekly: 'weeks',
+  monthly: 'months',
+  session: 'sessions',
+  blocks: 'blocks',
+};
+const COL_HEADS: Record<PeriodSel, string> = {
+  daily: 'DATE',
+  weekly: 'WEEK',
+  monthly: 'MONTH',
+  session: 'SESSION',
+  blocks: 'BLOCK',
+};
 
 function Center({ children }: { children: ReactNode }) {
   return <View style={styles.center}>{children}</View>;
@@ -53,8 +80,8 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
     enabled,
   });
 
-  // 期間で配列キーが変わる(daily/weekly/monthly)。グラフは昇順、リストは新しい順。
-  const series = useMemo<UsageRow[]>(() => q.data?.data[period] ?? [], [q.data, period]);
+  // 期間で形が変わる(blocks は gap 除外＋正規化)。グラフは昇順、リストは新しい順。
+  const series = useMemo<UsageRow[]>(() => selectSeries(q.data?.data, period), [q.data, period]);
   const rows = useMemo<UsageRow[]>(() => [...series].reverse(), [series]);
   // 行内コストバーの基準(期間内の最大コスト)。
   const maxCost = useMemo(() => rows.reduce((m, r) => Math.max(m, r.totalCost || 0), 0) || 1, [rows]);
@@ -69,6 +96,11 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
     const ordered = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
     return buildModelColorMap(ordered);
   }, [series]);
+  // ヘッダ合計。blocks は正規化済み series を渡して再集計の二重計算を避ける。
+  const totals = useMemo(
+    () => selectTotals(q.data?.data, period, series),
+    [q.data, period, series],
+  );
 
   if (!enabled) {
     return (
@@ -82,15 +114,17 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
     );
   }
 
-  const totals = q.data?.data.totals;
-  const unit = period === 'monthly' ? 'months' : period === 'weekly' ? 'weeks' : 'days';
+  const unit = UNITS[period];
 
   return (
     <View style={styles.screen}>
-      {/* コンソール: ローディング/エラー中も常に切替できるよう本体の外に置く */}
-      <View style={styles.console}>
+      {/* コンソール: ローディング/エラー中も常に切替できるよう本体の外に置く。
+          期間は5択で横が足りないため source と段を分け、期間は横幅いっぱいに均等割付。 */}
+      <View style={styles.consoleTop}>
         <Segmented options={SOURCES} value={source} onChange={setSource} />
-        <Segmented caption="PER" options={PERIODS} value={period} onChange={setPeriod} />
+      </View>
+      <View style={styles.consoleBot}>
+        <Segmented spread options={PERIODS} value={period} onChange={setPeriod} />
       </View>
 
       {q.isLoading ? (
@@ -117,7 +151,11 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
           key={`${source}:${period}`}
           style={styles.screen}
           data={rows}
-          keyExtractor={(r, i) => r.date ?? r.week ?? r.month ?? String(i)}
+          // 自然キー優先。ただし ccusage が同一 sessionId を複数返す場合(OMC subagent 等)に
+          // キーが重複し React 警告/描画取り違えが起きるため、位置 index を付けて必ず一意化する。
+          keyExtractor={(r, i) =>
+            `${r.date ?? r.week ?? r.month ?? r.sessionId ?? r.blockStart ?? 'row'}#${i}`
+          }
           refreshControl={
             <RefreshControl
               refreshing={q.isRefetching}
@@ -149,9 +187,7 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
               ) : null}
               <UsageChart rows={series} period={period} colorMap={modelColorMap} />
               <View style={styles.listHeadRow}>
-                <Text style={styles.colHead}>
-                  {period === 'monthly' ? 'MONTH' : period === 'weekly' ? 'WEEK' : 'DATE'}
-                </Text>
+                <Text style={styles.colHead}>{COL_HEADS[period]}</Text>
                 <Text style={styles.colHead}>COST</Text>
               </View>
             </View>
@@ -176,15 +212,30 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
             // 内訳が無い行は単色アンバーにフォールバック。
             const barSegs = segs.length ? segs : [{ key: '__all', value: 1, color: theme.amber }];
             const denom = barSegs.reduce((s, x) => s + x.value, 0) || 1;
+            // blocks は「日付 / 時刻」の2段ラベル(5時間枠の開始)。それ以外は1行。
+            const blk = period === 'blocks' ? fmtBlockParts(item.blockStart) : null;
             return (
               <View style={styles.row}>
-                <Text style={styles.rowDate}>{fmtPeriodLabel(item)}</Text>
+                {blk ? (
+                  <View style={styles.rowDateCol}>
+                    <Text style={styles.rowDate}>{blk.day}</Text>
+                    <Text style={styles.rowDateSub}>{blk.hour}</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.rowDate}>{fmtPeriodLabel(item)}</Text>
+                )}
                 <View style={styles.rowBody}>
+                  {/* session は同日複数があるため、識別ヒント(プロジェクト名/sessionId 末尾)を出す。 */}
+                  {period === 'session' ? (
+                    <Text style={styles.sessionHint} numberOfLines={1}>
+                      {sessionHint(item)}
+                    </Text>
+                  ) : null}
                   <View style={styles.barTrack}>
                     <View style={[styles.barFill, { width: `${pct}%` }]}>
-                      {barSegs.map((s) => (
+                      {barSegs.map((s, i) => (
                         <View
-                          key={s.key}
+                          key={`${s.key}#${i}`}
                           style={{ width: `${(s.value / denom) * 100}%`, backgroundColor: s.color }}
                         />
                       ))}
@@ -198,14 +249,14 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
                     <View style={styles.modelList}>
                       {[...item.modelBreakdowns]
                         .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))
-                        .map((b) => {
+                        .map((b, i) => {
                           const tok =
                             (b.inputTokens || 0) +
                             (b.outputTokens || 0) +
                             (b.cacheCreationTokens || 0) +
                             (b.cacheReadTokens || 0);
                           return (
-                            <View key={b.modelName} style={styles.modelChip}>
+                            <View key={`${b.modelName}#${i}`} style={styles.modelChip}>
                               <View
                                 style={[
                                   styles.modelDot,
@@ -222,6 +273,18 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
                     // 内訳が無いデータでもモデル名だけは出す(旧表示のフォールバック)。
                     <Text style={styles.rowMetaDim} numberOfLines={1}>
                       {item.modelsUsed.map(shortModel).join(' / ')}
+                    </Text>
+                  ) : null}
+                  {/* 進行中の 5 時間ブロックだけ: 燃焼レート/残り時間/着地コスト予測。
+                      バッジをインライン Text にして、狭い幅でも1段落として自然に折り返す。 */}
+                  {item.isActive ? (
+                    <Text style={styles.liveMeta}>
+                      <Text style={styles.liveBadge}>● LIVE</Text>
+                      {item.projection
+                        ? `  proj ${fmtCost(item.projection.totalCost)} · ` +
+                          `${fmtRemaining(item.projection.remainingMinutes)} left` +
+                          (item.burnRate ? ` · ${fmtCost(item.burnRate.costPerHour)}/h` : '')
+                        : ''}
                     </Text>
                   ) : null}
                 </View>
@@ -258,12 +321,17 @@ const styles = StyleSheet.create({
   listContent: { paddingBottom: 28 },
   emptyContent: { flexGrow: 1 },
 
-  console: {
+  consoleTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 18,
+    paddingBottom: 12,
+  },
+  consoleBot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
     paddingBottom: 14,
     borderBottomColor: theme.line,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -290,6 +358,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowDate: { color: theme.ink, fontFamily: theme.mono, fontSize: 13, width: 54 },
+  rowDateCol: { width: 54 },
+  rowDateSub: { color: theme.inkDim, fontFamily: theme.mono, fontSize: 11, marginTop: 2 },
   rowBody: { flex: 1, paddingHorizontal: 12, gap: 6 },
   barTrack: { height: 6, backgroundColor: theme.line, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: 6, flexDirection: 'row', borderRadius: 3, overflow: 'hidden' },
@@ -301,6 +371,9 @@ const styles = StyleSheet.create({
   modelDot: { width: 7, height: 7, borderRadius: 3.5, marginRight: 5 },
   modelName: { color: theme.inkDim, fontFamily: theme.mono, fontSize: 10.5 },
   modelTok: { color: theme.inkFaint, fontFamily: theme.mono, fontSize: 10.5, marginLeft: 6 },
+  sessionHint: { color: theme.inkDim, fontFamily: theme.mono, fontSize: 10.5 },
+  liveBadge: { color: '#6ee7a0', fontWeight: '700', letterSpacing: 1 },
+  liveMeta: { color: theme.inkDim, fontFamily: theme.mono, fontSize: 10.5, marginTop: 1 },
   rowCost: {
     color: theme.amber,
     fontFamily: theme.mono,
