@@ -1,6 +1,6 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-27(**CODEX タブ本対応=ユーザー指摘「CODEX がエラーのまま」を究明。真因は中継 ccusage(15.10)本体に codex サブコマンド無し(`@ccusage/codex` は deprecated→**ccusage@20 本体統合**)。中継を 20.0.14 に上げ `runUsage` を常に `[source,period]` 化(20.x 無印 daily 横断デグレ回避)＋codex は daily/monthly/session のみ 400 ガード、app は codex 正規化(costUSD→totalCost・単色)＋period 3択フォールバック。三者レビュー High0・`tsc` 0・Web目視OK。実機目視はユーザー。残る将来オプション=複数PC集約のみ**)
+最終更新: 2026-06-27(**CODEX タブ本対応=ユーザー指摘「CODEX がエラーのまま」を究明。真因は中継 ccusage(15.10)本体に codex サブコマンド無し(`@ccusage/codex` は deprecated→**ccusage@20 本体統合**)。中継を 20.0.14 に上げ `runUsage` を常に `[source,period]` 化(20.x 無印 daily 横断デグレ回避)＋codex は daily/monthly/session のみ 400 ガード、app は codex 正規化(costUSD→totalCost・単色)＋period 3択フォールバック。三者レビュー High0・`tsc` 0・Web/実機目視OK(実機=ユーザー2026-06-27)=CODEX 本対応 完了。残る将来オプション=複数PC集約のみ**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
@@ -88,7 +88,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - **中継 `server`**: ccusage を **15.10.0 → 20.0.14** にアップグレード。`runUsage` を**常に `[source, period, '--json']`**(= `ccusage claude/codex <period>`)に統一。⚠️ 20.x は**無印 `ccusage daily` が全CLI横断集計**に変わったため、claude も明示サブコマンド化しないと codex 等が混入してデグレする。codex は **daily/monthly/session のみ**対応(weekly/blocks は ccusage 非対応)なので `CODEX_PERIODS` で **400 ガード**を追加。
 - **app**: `usage.ts` に `codexToRow`(codex の `costUSD→totalCost`・`models`オブジェクト→`modelsUsed`・**`modelBreakdowns` 空=単色フォールバック**)を新設し、`selectSeries`/`selectTotals` に `source` 引数。`UsageScreen` は **codex 選択時に period を daily/monthly/session に絞り**、source 切替で非対応 period を daily にフォールバック(effect でなくイベント処理)。codex は per-model コストを持たないため**色分けはせず単色**(再計算しない方針)。`types.ts` に `RawCodexRow` 追加。
 - **三者レビュー**(Codex gpt-5.5 read-only xhigh ＋ `vercel-react-best-practices` ＋ Claude): **High0**。反映=[Med]`server/README.md` に codex の period 制約明記・[Low]`UsageData` に「codex 時は `RawCodexRow` が入る/`usage.ts` 経由で読む」注記。見送り=[Low]`since/until` は **20.x も `YYYYMMDD`**(中継は正しい=Codex の推測外れ)・[Low]型キャストは `usage.ts` に隔離済・[Low]`periodOptions`/`changeSource` の毎レンダ生成は `Segmented` 非 memo で安定化しても無意味。
-- **検証**: `tsc --noEmit` 0 / `expo export --platform web` 成功(431 modules)/ テストトークンで中継一時起動(PORT4090・`.env`不使用)→ curl で **claude daily/blocks=200・codex daily/monthly/session=200・codex weekly/blocks=400** を確認 → Playwright で **claude 5タブ(モデル色分け維持=デグレ無)・codex 3タブ(単色・$207.94/21日)・codex session 107件(識別ヒント・key重複警告無し)・コンソールエラー0**。**実機目視はユーザー**。
+- **検証**: `tsc --noEmit` 0 / `expo export --platform web` 成功(431 modules)/ テストトークンで中継一時起動(PORT4090・`.env`不使用)→ curl で **claude daily/blocks=200・codex daily/monthly/session=200・codex weekly/blocks=400** を確認 → Playwright で **claude 5タブ(モデル色分け維持=デグレ無)・codex 3タブ(単色・$207.94/21日)・codex session 107件(識別ヒント・key重複警告無し)・コンソールエラー0**。**実機目視OK(ユーザー・2026-06-27)=CODEX 本対応 完了**。
 - 変更ファイル: `server/package.json`(ccusage 20)・`server/src/index.js`・`server/README.md`・`app/src/types.ts`・`app/src/usage.ts`・`app/src/screens/UsageScreen.tsx`。
 
 ### 実在するもの(ディスク確認済み)
@@ -114,7 +114,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 ```
 
 ## 次にやること
-MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスを追加実装済み)。残る **将来オプション**は **複数PC集約** のみ(`PROJECT_PLAN.md`「将来(オプション)」)。Tailscale は実地の外出先接続検証も成功し **完了**。さらに 2026-06-27、ユーザー指摘の **CODEX タブのエラーを本対応(ccusage@20 移行)で解消**(実機目視のみユーザー側で残)。
+MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスを追加実装済み)。残る **将来オプション**は **複数PC集約** のみ(`PROJECT_PLAN.md`「将来(オプション)」)。Tailscale は実地の外出先接続検証も成功し **完了**。さらに 2026-06-27、ユーザー指摘の **CODEX タブのエラーを本対応(ccusage@20 移行)で解消**(実機目視OK・2026-06-27=完了)。
 
 各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 
