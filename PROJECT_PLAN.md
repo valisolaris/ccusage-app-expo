@@ -1,7 +1,7 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-27(**MVP(Phase 0-3)完了 + 将来オプションの weekly / session / blocks 期間タブ・累積コスト折れ線(`BARS ⇄ CUMUL` トグル)を追加実装(三者レビュー反映・Web/iPhone 実機目視OK)。残は将来オプション=Tailscale / 複数PC集約**)
+> 最終更新: 2026-06-27(**+ Tailscale 外出先アクセス対応(起動ログの LAN/Tailscale 分類=表示専用・bind 不変 + `docs/REMOTE-ACCESS.md` 新規。二者レビュー反映・`tsc` 0。実地の外出先接続検証はユーザーの Tailscale 導入後)。残る将来オプション=複数PC集約のみ**)
 
 ## 0. 重要な前提(必ず最初に読む)
 - **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
@@ -83,8 +83,8 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - ✓ 検証(2026-06-27・実起動・テストトークン/`.env`不使用): 中継を `ENABLE_CORS=true` で起動し curl で **`/health`→200・プリフライト OPTIONS→204(`allow-origin:*`/`allow-headers:authorization`)・別オリジン(`Origin: :8081`)+Bearer の GET→200(実データ10,487B)**。`npx expo start --web` で **Web Bundled 437 modules・dev server `:8081`→HTTP200**。後片付けでポート4000/8081停止・トークン残さず。
 
 ### 将来(オプション)
-- Tailscale で外出先アクセス(クラウド保管ではなく自宅LANへの安全な通り道)
-- 複数PC集約(**weekly / session / blocks タブ・累積コスト折れ線(グラフ第2弾)は 2026-06-27 に実装済み**)
+- 複数PC集約(**weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスは 2026-06-27 に実装済み**)
+- (済)Tailscale 外出先アクセス: コード(起動ログの LAN/Tailscale 分類・表示専用)+ 手順 `docs/REMOTE-ACCESS.md` を整備。クラウド保管ではなく自宅LANへの安全な通り道。**実地の外出先接続検証はユーザーの Tailscale 導入後**
 
 ## 4. 実装オーケストレーション方針
 - 並列可能なタスクはエージェントで**並列実行**。
@@ -134,3 +134,4 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-27: **weekly(週次)期間タブ追加**(将来オプションから前倒し実装)。期間スイッチを DAILY/WEEKLY/MONTHLY の3択に。app 4ファイル(`types.ts` の `UsageRow.week` / `format.ts` の `fmtPeriodLabel` 週対応 / `UsageScreen.tsx` の `PeriodSel`・`PERIODS`・unit・列見出し・`keyExtractor` / `UsageChart.tsx` の period prop・`shortLabel`)。中継 `VALID_PERIODS` は既に対応済みで変更不要。**三者レビュー**(Codex read-only＋`vercel-react-best-practices`＋Claude)重大0、反映=[Med]`UsageChart` の `dense` とスクロール可否を分離し weekly もスクロール可(長期履歴での見切れ防止)・[Low]stale コメント。**Web/iPhone 実機目視 OK**(週次バー6週・`6 weeks`・WEEK列・週ラベル `6/7`・積み上げ色一致・デグレ無し)。`tsc` 0。
 - 2026-06-27: **累積コスト折れ線(グラフ第2弾)追加**。グラフ上部に **`BARS ⇄ CUMUL` トグル**(意匠は `Segmented` に統一)を新設し、1グラフ領域で「期間別の積み上げ棒」⇄「累積コスト折れ線(`totalCost` を時系列昇順で足し上げた単調増加の単一線・終点=合計)」を切替。見せ方は**トグル/上下並べ/2軸重ねの3案からトグルを採用**(1グラフ1軸でスケール衝突回避・実機可読・軽量)。実装は **`app/src/components/UsageChart.tsx` 単独**(画面/型/中継サーバは不変)。`LineChart` のラベル距離は `xAxisLabelsVerticalShift`(`BarChart` と prop 名違い)。**三者レビュー**(Codex `gpt-5.5` read-only＋`vercel-react-best-practices`＋Claude)重大0、反映=[Med]累積和に `Number.isFinite` ガード(NaN/Infinity で全崩れ防止)・[Low]最大値を走査中の最大に＋累積を単一 memo に集約。見送り=[Low]`['bars','cumul']` 毎レンダ生成(N=2)。`tsc` 0 / web 423 modules / Playwright で**5タブとも BARS⇄CUMUL を目視**(エラー0・デグレ無し・`screenshots/cumul-*.png`)・**反映後も再目視グリーン**。**Web/iPhone 実機目視 OK**。残る将来オプション=Tailscale 外出先・複数PC集約。
 - 2026-06-27: **session / blocks 期間タブ追加**。期間スイッチを DAILY/WEEKLY/MONTHLY/SESSION/BLOCKS の5択に(`Segmented` に `spread` prop=均等割付を追加し段を分けて実機幅対応)。実データ調査が起点: **session** は `UsageRow` とほぼ同形(`sessionId`/`lastActivity` 追加)、**blocks** は別構造(`costUSD`/`tokenCounts`/`models`/`modelBreakdowns`無し/`totals`無し/`isGap`/`isActive`+active のみ `burnRate`/`projection`)。**正規化レイヤ `app/src/usage.ts`(新規)** で `selectSeries`(blocks を gap 除外＋`UsageRow` 化)/ `selectTotals`(blocks のみ自前集計・正規化済み series 再利用)。blocks は2段ラベル＋単色＋**active 枠に `● LIVE`＋着地予測/残り/燃焼レート**、session は**識別ヒント**(`format.sessionHint`)。中継 `VALID_PERIODS` 既対応で変更不要。**三者レビュー**(Codex read-only＋`vercel-react-best-practices`＋Claude)重大0、反映=[Med]session の日付解析を `parseInt` 堅牢化(`6/NaN` 防止)＋識別ヒント・[Low]`totals` メモ化＋二重正規化回避。見送り=[Low]`renderItem`/`ListHeaderComponent` 参照不安定(既存パターン)。**実機(dev)で発覚したバグ**=同一 `sessionId:"subagents"` 複数返り(OMC subagent)で FlatList key 重複 React 警告 → keyExtractor/行内 map を位置 index で一意化、dev Web＋再現スタブで消滅確認(production export では再現せず実機のみ)。**Web/iPhone 実機目視 OK**(5タブ・session 17件＋ヒント・blocks 45枠＋LIVE・デグレ無し)。`tsc` 0 / web 431 modules。
+- 2026-06-27: **Tailscale 外出先アクセス対応**(将来オプション)。クラウド保管ではなく自宅LANの中継へ外から入る暗号化トンネル(WireGuard メッシュVPN)。調査で「中継は `API_TOKEN` 設定時すでに `0.0.0.0:4000` bind=Tailscale 仮想NIC(`100.x`)でも通る・`baseUrl` は自由入力で MagicDNS 名も入る・実機は CORS 不要」と判明=**動作に必須のコード変更なし**。コードは**起動ログの LAN/Tailscale 分類**(`server/src/index.js` に `isTailscaleIPv4`=`100.64.0.0/10` 追加・**表示専用で bind 不変**)＋`SettingsScreen` hint 1行＋`.env.example` コメント。主作業は **`docs/REMOTE-ACCESS.md` 新規**＋`DEVELOPMENT.md`/`README.md`/`.env.example` 追記。**二者レビュー**(Codex `gpt-5.5` read-only xhigh＋Claude。RN は hint コピー変更のみで `vercel-react-best-practices` 対象外)重大0、反映=[Med]「直接つながる/クラウドに預けない」過大→P2P 不可時は暗号化リレー(DERP)経由・「使用量データをクラウド保管しない」に正確化・[Med]「Tailnet だけ到達」言い切り→`0.0.0.0` 待受で LAN からも到達し得る/Bearer が最終防衛線＋FW を `100.64.0.0/10` に絞る別案・[Low]CGNAT 帯は Tailscale 専用でない旨コメント弱め・[Low]MagicDNS 例明確化。**検証**: テストトークンで中継一時起動→起動ログは LAN 行のみ(Tailscale 未導入=デグレ無し)・`/health` 200・`tsc` 0。**実地の外出先接続検証はユーザーの Tailscale 導入後**。残る将来オプション=複数PC集約のみ。
