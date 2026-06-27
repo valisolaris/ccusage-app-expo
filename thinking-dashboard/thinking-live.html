@@ -773,6 +773,32 @@ const BLOCKS = [
     title:"結論: 累積折れ線(トグル)実装完了・Web/iPhone 実機OK",
     body:`仮説どおり <b>トグル＋<code>UsageChart</code> 単独</b>で完結(<b>1ファイル</b>変更・画面/型/サーバ不変)。累積は <code>totalCost</code> の<b>有限数化＋単一 memo</b> で堅牢化。<b>Web 目視・三者レビュー反映・iPhone 実機目視まで完了</b>(ユーザー確認OK)。docs(<code>STATUS</code>/<code>PLAN</code>/<code>README</code>)反映し <b>feat(app)＋docs＋docs(thinking)</b> の3分割コミットへ。これで将来オプション3つのうち<b>累積折れ線が片付き</b>、残=Tailscale 外出先・複数PC集約。`,
   },
+  {divider:true, tag:"Run 19", q:"実装を再開: MVP＋将来オプション(weekly/session/blocks/累積折れ線)まで完了済み。残る将来オプション(Tailscale 外出先アクセス / 複数PC集約)のどちらに着手するか、前提・労力・依存を整理して方針を決める"},
+  {
+    n:103, model:"opus", phase:"decompose",
+    title:"分解: 残り将来オプションは2つ、性質がかなり違う",
+    body:`MVP(Phase 0-3)＋将来オプション(weekly/session/blocks タブ・累積折れ線トグル)は実装・実機目視まで完了。残る将来オプションは2つで性質が異なる。<b>(A) Tailscale 外出先アクセス</b>=クラウド保管ではなく<b>自宅LANの中継サーバへ外から入る安全な通り道</b>。中継/アプリの<b>コードはほぼ不変</b>で、作業は手順整備(Tailscale 導入・Tailnet IP/MagicDNS でアプリの <code>baseUrl</code> を指す・bind/FW の確認・<code>docs</code> 追記)。ただし<b>実地検証はモバイル回線など別ネットワークが要り、ユーザーの端末/回線が必須</b>(私だけでは閉じない)。<b>(B) 複数PC集約</b>=複数PCの ccusage を<b>1ビューアで束ねる</b>。中継/アプリ<b>両方に設計</b>(サーバ一覧・PC別タブ or 合算・各PCで中継起動 or 1台集約)が要り変更が大きく、複数PC分の実データも要る。→ 労力は <b>Tailscale ≪ 複数PC集約</b>。どちらを先に着手するかはユーザー判断。`,
+  },
+  {
+    n:104, model:"sonnet", phase:"hypothesis",
+    title:"仮説: コードはほぼ不変・Tailscale でそのまま通る",
+    body:`中継は <code>API_TOKEN</code> 設定時すでに <b><code>0.0.0.0:4000</code> bind</b>(<code>index.js:25</code>)なので Tailscale の仮想NIC(<code>100.x.x.x</code>)でも待ち受ける=<b>サーバ/アプリの必須コード変更は無し</b>。アプリは設定画面の <code>baseUrl</code> を Tailscale IP / MagicDNS 名へ変えるだけ。実機 Expo Go は同一オリジン扱いで <b>CORS も不要</b>。価値があるのは (1) 起動ログで <b>Tailscale 帯(<code>100.64.0.0/10</code> CGNAT)を『外出先用』と区別表示</b>する小UX改善、(2) <b>docs 整備</b>(手順・セキュリティ)。Tailscale は WireGuard ベースで<b>グローバルIPを開けず Tailnet 内デバイス間のみ</b>=Bearer と合わせ多層防御。実地検証(モバイル回線で WiFi 切断接続)は<b>ユーザー協力前提</b>。`,
+  },
+  {
+    n:105, model:"opus", phase:"evaluate",
+    title:"評価: コードは表示専用の小改修・主作業は docs(計画承認)",
+    body:`ユーザー確認で<b>コード改善を含める / Tailscale は未導入</b>と確定。計画承認。実装範囲=(1) <code>server/src/index.js</code> に <code>isTailscaleIPv4</code>(<code>100.64.0.0/10</code>=第1オクテット100・第2が64-127)を足し、起動ログを <b>LAN / Tailscale に分類表示</b>(<b>表示専用・bind は <code>0.0.0.0</code> のまま</b>=動作/認証 不変)、(2) <code>SettingsScreen</code> の hint を1行(外出先=Tailscale)、(3) <b><code>docs/REMOTE-ACCESS.md</code> 新規</b>(導入・baseUrl・FW・セキュリティ・検証)＋ <code>DEVELOPMENT</code>/<code>README</code>/<code>.env.example</code> 追記。<b>やらない</b>=bind 変更・Tailscale Funnel(公開URL)・<code>.env</code> 読み書き。Tailscale 未導入のため<b>実地接続検証はユーザー導入後</b>、本作業は「未導入時=従来どおり LAN のみ=デグレ無し」を担保する。`,
+  },
+  {
+    n:106, model:"opus", phase:"verify",
+    title:"検証: 起動ログ=LANのみ(デグレ無し)+ tsc 0 + 二者レビュー反映",
+    body:`テストトークンで中継一時起動(PORT4090・<code>.env</code>不使用)→ 起動ログは <b>LAN 行のみ・<code>Tailscale :</code> 行なし</b>(Tailscale 未導入=従来どおり=<b>デグレ無し</b>)・<code>/health</code> 200。app <code>tsc --noEmit</code> <b>0</b>。<b>二者レビュー</b>(Codex <code>gpt-5.5</code> read-only xhigh ＋ Claude。RN は hint コピー変更のみで <code>vercel-react-best-practices</code> 対象外)=<b>High0</b>。反映=[Med]「直接つながる/クラウドに預けない」が過大 → P2P 不可時は<b>暗号化リレー(DERP)経由</b>・「<b>使用量データをクラウド保管しない</b>」に正確化、[Med]「Tailnet のデバイスだけ到達」は言い切れない → <code>0.0.0.0</code> 待受で <b>LAN からも到達し得る・Bearer が最終防衛線</b>と明記＋FW を <code>100.64.0.0/10</code> に絞る別案、[Low]<code>isTailscaleIPv4</code> は判定正しいが <b>CGNAT 帯は Tailscale 専用でない</b>旨コメント弱め、[Low]MagicDNS 例を短縮/完全修飾で明確化。<code>isTailscaleIPv4</code> の正しさ・bind 不変は Codex も確認。実地接続検証はユーザー Tailscale 導入後。`,
+  },
+  {
+    n:107, model:"opus", phase:"conclude",
+    title:"結論: Tailscale 外出先アクセス対応 完了(コード小+docs)・実地はユーザー導入後",
+    body:`中継は元々 <code>API_TOKEN</code> 設定時 <code>0.0.0.0</code> 待受=<b>Tailscale でそのまま通る</b>前提を確認し、コード変更は<b>起動ログの LAN/Tailscale 分類(表示専用・bind 不変)</b>と <code>SettingsScreen</code> hint 1行に留め、主作業を <b><code>docs/REMOTE-ACCESS.md</code> 新規</b>＋<code>DEVELOPMENT</code>/<code>README</code>/<code>.env.example</code> 追記に。二者レビューで<b>セキュリティ説明の過大表現を正確化</b>(誠実さ重視=過大な安全保証を出さない)。<code>tsc</code> 0・起動ログ デグレ無し。残=<b>実地の外出先接続検証</b>(ユーザーの Tailscale 導入後)。これで将来オプション残は<b>複数PC集約のみ</b>。<code>feat(server)＋docs</code> / <code>docs(STATUS/PLAN)</code> / <code>docs(thinking)</code> の3コミットへ。`,
+  },
   // CARDS_END
 ];
 
