@@ -1,6 +1,6 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-27(**MVP(Phase 0-3)完了。追加で将来オプションだった weekly 期間タブを実装=三者レビュー反映・Web/iPhone 実機目視OK・`tsc` 0**)
+最終更新: 2026-06-27(**MVP(Phase 0-3)完了。将来オプションの weekly に続き session / blocks 期間タブも実装=三者レビュー反映・Web/iPhone 実機目視OK・`tsc` 0**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
@@ -54,6 +54,17 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - **実機目視 OK(2026-06-27)**: **Web(`localhost:8081`)・iPhone(Expo Go・LAN `http://192.168.3.12:4000`)** で DAILY/WEEKLY/MONTHLY・週次バー(実データ6週)・`6 weeks` unit・`WEEK` 列・週ラベル `6/7` 等・モデル別積み上げ(縦棒/横バー/凡例の色一致)・**DAILY/MONTHLY デグレ無し**・3択でも実機幅でレイアウト崩れ無しを確認。`tsc --noEmit` 0。
 - 変更ファイル: `app/src/types.ts`・`app/src/format.ts`・`app/src/screens/UsageScreen.tsx`・`app/src/components/UsageChart.tsx`。
 
+### 2026-06-27 追記(session / blocks 期間タブ追加 + 三者レビュー + Web/iPhone 実機目視OK)
+将来オプションだった **session(セッション別)** と **blocks(5時間枠別)** を本実装。期間スイッチが **DAILY / WEEKLY / MONTHLY / SESSION / BLOCKS の5択**に(ソースと段を分け、期間は横幅均等割付=`Segmented` に `spread` prop 追加で実機幅でも収まる)。
+- **実データ調査が起点**: `ccusage session/blocks --json` の形を先に確認。**session** は `UsageRow` とほぼ同形(`totalCost`/トークン/`modelsUsed`/`modelBreakdowns` あり)で `sessionId`/`lastActivity` を持つ(`projectPath` は `"Unknown Project"` で当てにならない)。**blocks** は構造が大きく違う: `costUSD`(≠`totalCost`)/ `tokenCounts`(キー名違い)/ `models`(≠`modelsUsed`)/ **`modelBreakdowns` 無し** / **`totals` 無し** / `isGap`(空白枠)/ `isActive`(進行中のみ `burnRate`/`projection` 非null)。
+- **正規化レイヤ新設 `app/src/usage.ts`**: `selectSeries(data, period)` が blocks を gap 除外しつつ `UsageRow` 形へ正規化(costUSD→totalCost・tokenCounts のキー変換・models→modelsUsed・modelBreakdowns は空=単色フォールバック)。`selectTotals(data, period[, rows])` は blocks のみ非gap枠から自前集計(正規化済み series を渡して二重計算回避)。画面/グラフは期間非依存に保つ。
+- **blocks UI**: 「日付 / 時刻」2段ラベル＋単色アンバーバー。**進行中(active)枠に `● LIVE` バッジ＋着地コスト予測＋残り時間＋燃焼レート**(例 `proj $75.63 · 4h 14m left · $15.15/h`、インライン Text で狭幅でも自然折返し)。
+- **session UI**: モデル別積み上げ(縦棒/横バー/凡例)はそのまま活用。**同日複数を判別できる識別ヒント**を行に追加(`format.sessionHint`=projectPath 有効ならフォルダ名、無効なら `sessionId` 末尾分節)。
+- **三者レビュー(Codex gpt-5.5 read-only ＋ `vercel-react-best-practices` ＋ Claude)**: 重大0。反映=[Med]session が `M/D` だけで判別不可＋`lastActivity` が ISO 日時だと `6/NaN` 化 → `parseInt` で堅牢化＋識別ヒント追加 / [Low]blocks totals 二重計算 → `totals` メモ化＋正規化済み series 再利用。見送り=[Low]`renderItem`/`ListHeaderComponent` の参照不安定(既存パターン・リスト小規模)。
+- **実データで発覚→修正したバグ**: 実機(Expo Go=dev ビルド)で **同一 `sessionId: "subagents"` を複数返すデータ**(OMC サブエージェント由来)があり、FlatList の key 重複で React dev 警告(`two children with the same key`)。Web エクスポートは production React のため再現せず実機のみで表面化。**keyExtractor と行内 map に位置 index を付けて一意化**して解消。**dev Web ビルド＋再現スタブ(重複 sessionId)で警告消滅を確認**(残る warning は gifted-charts/RN 由来の `pointerEvents` 非推奨のみ)。
+- **検証**: `tsc --noEmit` 0 / `expo export --platform web` 成功(431 modules)/ テストトークンで中継一時起動(PORT4090・`.env`不使用)＋`dist/` 静的サーブ → Playwright で5タブ(daily/weekly/monthly のデグレ無し・session 17件＋ヒント・blocks 45枠＋LIVE 予測)を目視、コンソールエラー0(`screenshots/sb-*.png`)。**iPhone 実機目視 OK**(ユーザー確認・LIVE/ヒント/5タブ)。
+- 変更ファイル: `app/src/types.ts`・`app/src/usage.ts`(新規)・`app/src/format.ts`・`app/src/screens/UsageScreen.tsx`・`app/src/components/UsageChart.tsx`・`app/src/components/Segmented.tsx`。中継 `server` は `VALID_PERIODS` 既対応で**変更不要**。
+
 ### 実在するもの(ディスク確認済み)
 - `server/` … 中継サーバ。`npm install` 済み・信頼性版 `index.js`(Bearer + timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー HTTP 分離 / 60秒キャッシュ+上限+掃除 / in-flight 合流 / logger / LAN URL 表示 / CORS オプトイン)。Codex 第三者レビュー反映済み。**全検証 PASS**。
 - `app/` … **Expo(SDK54 / RN0.81 / React19.1)ビューア一式**。`types/theme/format/storage/api` + `screens/SettingsScreen` + `screens/UsageScreen` + `App.tsx`。設定画面(URL+トークン)→ `/api/usage` を react-query で取得し、合計+日次を表示。トークンは SecureStore(Web は AsyncStorage フォールバック)、pull-to-refresh・401/タイムアウト等のエラー表示つき。UI は「消費メーター/計器盤」(mono 数値・コスト相対バー・アンバー/シアン2軸)。`src/components/UsageChart.tsx` は Phase 2 用に tsconfig で除外中。
@@ -61,7 +72,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - ドキュメント … ルート `README.md`(概要・クイックスタート)/ `docs/DEVELOPMENT.md`(開発フロー・コマンド・ハマりどころ)/ `PROJECT_PLAN.md`(計画)/ 本 `STATUS.md`(現況)。
 
 ### まだ無いもの(=将来オプションのみ)
-- session / blocks タブ・累積コストの折れ線(グラフ第2弾)・複数PC集約(**weekly は 2026-06-27 に実装済み**)
+- 累積コストの折れ線(グラフ第2弾)・複数PC集約(**weekly / session / blocks は 2026-06-27 に実装済み**)
 - Tailscale 外出先アクセス(クラウド保管ではなく自宅LANへの安全な通り道)
 
 ## Phase 1 検証結果(2026-06-21)
@@ -77,7 +88,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 ```
 
 ## 次にやること
-MVP(Phase 0-3)は一通り完了(+ weekly タブを追加実装済み)。次は **将来オプション**(`PROJECT_PLAN.md`「将来(オプション)」)から選ぶ: session/blocks タブ・累積コスト折れ線・Tailscale 外出先アクセス・複数PC集約。
+MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブを追加実装済み)。次は **将来オプション**(`PROJECT_PLAN.md`「将来(オプション)」)から選ぶ: 累積コスト折れ線(グラフ第2弾)・Tailscale 外出先アクセス・複数PC集約。
 
 各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 
