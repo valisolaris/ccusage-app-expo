@@ -76,6 +76,25 @@ export interface RawBlock {
   projection: BlockProjection | null;
 }
 
+// ccusage codex <period> --json の 1 要素(生データ)。claude とほぼ同形だが:
+//   costUSD(≠totalCost) / models(オブジェクト ≠ modelBreakdowns/modelsUsed 配列) / modelBreakdowns 無し。
+// codex は per-model コストを持たないため、正規化後の modelBreakdowns は空(=グラフ/バーは単色フォールバック)。
+// date / month / sessionId / lastActivity / 各トークンのキー名は claude と同じ。
+export interface RawCodexRow {
+  date?: string;
+  month?: string;
+  sessionId?: string;
+  lastActivity?: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheCreationTokens: number;
+  cacheReadTokens: number;
+  reasoningOutputTokens?: number;
+  totalTokens: number;
+  costUSD: number;
+  models: Record<string, unknown>;
+}
+
 export interface UsageTotals {
   inputTokens: number;
   outputTokens: number;
@@ -87,6 +106,9 @@ export interface UsageTotals {
 
 // ccusage <period> --json の data 部。期間で配列キーが変わる。
 // blocks は totals を返さない(usage.ts の selectTotals が自前集計)ため totals は optional。
+// 注意: source=codex のときは daily/monthly/sessions に RawCodexRow[](costUSD/models 形)が入る。
+//   claude と配列キーを共有するため型は UsageRow[] のままにし、usage.ts の selectSeries/selectTotals が
+//   source で判別して正規化する。これらの配列は画面から直接読まず、必ず usage.ts 経由で参照すること。
 export interface UsageData {
   daily?: UsageRow[];
   weekly?: UsageRow[];

@@ -26,6 +26,7 @@ npm start
 
 - `source`: `claude` / `codex` / `opencode`
 - `period`: `daily` / `weekly` / `monthly` / `session` / `blocks`
+  - ※ `codex` は `daily` / `monthly` / `session` のみ対応(`weekly` / `blocks` は ccusage 側が非対応のため中継が 400 を返す)
 - 任意: `since` / `until`(`YYYYMMDD`)
 - 認証: ヘッダ `Authorization: Bearer <API_TOKEN>`
 

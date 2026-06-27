@@ -27,6 +27,9 @@ const HOSTNAME = API_TOKEN ? '0.0.0.0' : '127.0.0.1';
 // ccusage が対応するソース / 期間(MVP の範囲)
 const VALID_SOURCES = new Set(['claude', 'codex', 'opencode']);
 const VALID_PERIODS = new Set(['daily', 'weekly', 'monthly', 'session', 'blocks']);
+// codex は週次/blocks を持たない(ccusage codex は daily/monthly/session のみ)。
+// アプリ側でも出し分けるが、直叩き対策の保険として中継でも弾く。
+const CODEX_PERIODS = new Set(['daily', 'monthly', 'session']);
 const DATE_RE = /^\d{8}$/; // YYYYMMDD のみ許可(引数インジェクション/誤入力対策)
 
 // 同一クエリの連打を吸収する軽いキャッシュ(ccusage は毎回フルスキャンで重め)。
@@ -110,7 +113,10 @@ function setCached(key, payload) {
 
 // 実際に ccusage を1回叩いて payload を作る。JSON parse 失敗は isParseError タグ付きで投げる。
 async function runUsage(source, period, since, until) {
-  const args = source === 'claude' ? [period, '--json'] : [source, period, '--json'];
+  // ccusage@20 はソース別サブコマンド方式(`ccusage claude/codex <period>`)。
+  // 無印 `ccusage <period>` は検出した全 CLI を横断集計するため、claude も必ず source を明示する
+  // (さもないと CODEX 等が claude タブに混入してデグレする)。
+  const args = [source, period, '--json'];
   if (since) args.push('--since', since);
   if (until) args.push('--until', until);
   // preferLocal + cwd=SERVER_ROOT: 起動場所に依らず server/node_modules/.bin の ccusage(.cmd) を使う。
@@ -132,6 +138,9 @@ app.get('/api/usage', async (c) => {
   const period = c.req.query('period') ?? 'daily';
   if (!VALID_SOURCES.has(source)) return c.json({ error: `invalid source: ${source}` }, 400);
   if (!VALID_PERIODS.has(period)) return c.json({ error: `invalid period: ${period}` }, 400);
+  if (source === 'codex' && !CODEX_PERIODS.has(period)) {
+    return c.json({ error: `codex does not support period: ${period}` }, 400);
+  }
 
   const since = c.req.query('since');
   const until = c.req.query('until');

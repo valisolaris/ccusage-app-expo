@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1",
-    "ccusage": "^15",
+    "ccusage": "^20.0.14",
     "execa": "^9",
     "hono": "^4"
   },

@@ -46,6 +46,8 @@ const PERIODS: { value: PeriodSel; label: string }[] = [
   { value: 'session', label: 'SESSION' },
   { value: 'blocks', label: 'BLOCKS' },
 ];
+// codex は daily/monthly/session のみ(ccusage codex に weekly/blocks が無い)。
+const CODEX_PERIODS = new Set<PeriodSel>(['daily', 'monthly', 'session']);
 
 const UNITS: Record<PeriodSel, string> = {
   daily: 'days',
@@ -73,6 +75,14 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
   const [source, setSource] = useState<SourceSel>('claude');
   const [period, setPeriod] = useState<PeriodSel>('daily');
 
+  // codex は weekly/blocks を持たない。タブを daily/monthly/session に絞り、
+  // codex へ切り替えたとき非対応 period を選んでいたら daily に戻す。
+  const periodOptions = source === 'codex' ? PERIODS.filter((p) => CODEX_PERIODS.has(p.value)) : PERIODS;
+  const changeSource = (s: SourceSel) => {
+    if (s === 'codex' && !CODEX_PERIODS.has(period)) setPeriod('daily');
+    setSource(s);
+  };
+
   const q = useQuery({
     queryKey: ['usage', baseUrl, settings.token, source, period],
     queryFn: ({ signal }) =>
@@ -81,7 +91,10 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
   });
 
   // 期間で形が変わる(blocks は gap 除外＋正規化)。グラフは昇順、リストは新しい順。
-  const series = useMemo<UsageRow[]>(() => selectSeries(q.data?.data, period), [q.data, period]);
+  const series = useMemo<UsageRow[]>(
+    () => selectSeries(q.data?.data, period, source),
+    [q.data, period, source],
+  );
   const rows = useMemo<UsageRow[]>(() => [...series].reverse(), [series]);
   // 行内コストバーの基準(期間内の最大コスト)。
   const maxCost = useMemo(() => rows.reduce((m, r) => Math.max(m, r.totalCost || 0), 0) || 1, [rows]);
@@ -98,8 +111,8 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
   }, [series]);
   // ヘッダ合計。blocks は正規化済み series を渡して再集計の二重計算を避ける。
   const totals = useMemo(
-    () => selectTotals(q.data?.data, period, series),
-    [q.data, period, series],
+    () => selectTotals(q.data?.data, period, source, series),
+    [q.data, period, source, series],
   );
 
   if (!enabled) {
@@ -121,10 +134,10 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
       {/* コンソール: ローディング/エラー中も常に切替できるよう本体の外に置く。
           期間は5択で横が足りないため source と段を分け、期間は横幅いっぱいに均等割付。 */}
       <View style={styles.consoleTop}>
-        <Segmented options={SOURCES} value={source} onChange={setSource} />
+        <Segmented options={SOURCES} value={source} onChange={changeSource} />
       </View>
       <View style={styles.consoleBot}>
-        <Segmented spread options={PERIODS} value={period} onChange={setPeriod} />
+        <Segmented spread options={periodOptions} value={period} onChange={setPeriod} />
       </View>
 
       {q.isLoading ? (
