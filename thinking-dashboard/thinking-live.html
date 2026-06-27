@@ -700,6 +700,27 @@ const BLOCKS = [
     title:"結論: Phase 3 完了(3成果物・実起動検証済)",
     body:`<b>Phase 3 完了</b>。成果物=<b>(a) Web 開発フロー</b>(<code>ENABLE_CORS=true</code> + <code>expo start --web</code>、QR 不要)を実起動で再現確認・<b>(b) <code>docs/DEVELOPMENT.md</code></b> 新規・<b>(c) ルート <code>README.md</code></b> 新規。制約厳守=<b>.env/local/samples に触れず</b>・<b>SDK 54 固定を明記</b>・検証は <code>.env</code> 不使用。残=<code>PROJECT_PLAN.md</code>/<code>STATUS.md</code> の Phase 3 反映と<b>コミット(ユーザー承認待ち)</b>。将来オプション=Tailscale 外出先・weekly/session/blocks・累積折れ線。`,
   },
+  {divider:true, tag:"Run 16", q:"将来オプションから weekly(週次)タブを実装。週の行キーを実データで確認し最小変更で UI 追加 → 三者レビュー → Web/iPhone 実機検証まで通す"},
+  {
+    n:89, model:"sonnet", phase:"hypothesis",
+    title:"準備済み度が高い期間ほど低コストと仮説",
+    body:`仮説＝<b>中継・型が既に対応している期間ほど UI 追加だけで済む</b>。<code>weekly</code> は server の <code>VALID_PERIODS</code> と <code>types.ts</code> の <code>Period</code> に既存 → <b>UI のみで最小コスト</b>のはず。対して <code>blocks</code>/<code>session</code> はデータ構造が daily/monthly と別物で<b>型・表示の新設</b>が要り高コスト。<code>Tailscale</code> はアプリ/サーバのコードに触れず<b>設定・検証・docs</b>が主。要検証点=<b>weekly の行キー名</b>(<code>date</code>/<code>month</code> とは別キーの可能性)を実データで裏取りする。`,
+  },
+  {
+    n:90, model:"opus", phase:"evaluate",
+    title:"評価: 最小変更で到達可能か/触り漏れの洗い出し",
+    body:`<code>weekly</code> は <b>server の <code>VALID_PERIODS</code></b> と <b><code>types.ts</code> の <code>Period</code></b> に既存 → UI 側 4ファイルで到達可能と評価: <code>types.UsageRow.week</code> / <code>format.fmtPeriodLabel</code> の週対応 / <code>UsageScreen</code>(<code>PeriodSel</code>・<code>PERIODS</code>・<code>unit</code>・列見出し・<code>keyExtractor</code>)/ <code>UsageChart</code>(period prop・<code>shortLabel</code>)。ただし作業ツリーの既存 WIP は<b>表示分岐だけ追加され土台(週ボタン・型・<code>week</code> フィールド)が無く</b> <code>tsc</code> 5エラー(<code>TS2367</code>/<code>TS2339</code>)で weekly が到達不能 → <b>土台を補完</b>する方針に。`,
+  },
+  {
+    n:91, model:"opus", phase:"verify",
+    title:"検証: 実データ・型・三者レビュー・実機",
+    body:`<b>仮説裏取り</b>=<code>ccusage weekly --json</code> の行キーは <code>week</code>(週開始日 <code>"YYYY-MM-DD"</code>・例 <code>2026-06-07</code>)で daily/monthly と同形。<code>tsc --noEmit</code> <b>0</b>。<b>三者レビュー</b>(Codex <code>gpt-5.5</code> read-only ＋ <code>vercel-react-best-practices</code> ＋ Claude)= 重大0、<b>Med1</b>=<code>UsageChart</code> の <code>dense=period==='daily'</code> にスクロール可否が連動し weekly が長期履歴(52週等)で見切れ → <code>scrollable=period!=='monthly'</code> を分離し weekly もスクロール可に修正、<b>Low1</b>=stale コメント。<b>実機目視</b>=Web(<code>localhost:8081</code>)/iPhone(Expo Go・LAN <code>192.168.3.12:4000</code>)で DAILY/WEEKLY/MONTHLY・6週バー・<code>WEEK</code>列・週ラベル <code>6/7</code>・積み上げ色一致・デグレ無し。`,
+  },
+  {
+    n:92, model:"opus", phase:"conclude",
+    title:"結論: weekly タブ実装完了(実機OK・docs反映)",
+    body:`仮説どおり <b>weekly は UI のみの最小変更</b>(中継・型は既存対応で <code>server</code> は不変)。<b>app 4ファイル</b> + 三者レビュー反映(スクロール分離)で完了。<b>Web/iPhone 実機OK</b>・<code>tsc</code> 0。docs(<code>STATUS</code>/<code>PLAN</code>/<code>README</code>/<code>DEVELOPMENT</code>)へ反映。コミットへ(feat(app)＋docs＋docs(thinking) の3分割)。残る将来オプション=session/blocks タブ・累積折れ線・Tailscale・複数PC集約。`,
+  },
   // CARDS_END
 ];
 
