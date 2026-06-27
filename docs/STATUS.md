@@ -1,6 +1,6 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-27(**Phase 3(Web開発フロー + `docs/DEVELOPMENT.md`/ルート`README.md`)完了・実起動検証済 → MVP(Phase 0-3)一通り完了**)
+最終更新: 2026-06-27(**MVP(Phase 0-3)完了。追加で将来オプションだった weekly 期間タブを実装=三者レビュー反映・Web/iPhone 実機目視OK・`tsc` 0**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
@@ -46,6 +46,14 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - **検証(2026-06-27・実起動・`.env`不使用)**: テストトークンを env で渡し `node server/src/index.js` 直起動(`--env-file` 無し=`.env` を読まない・`SERVER_ROOT` 自前解決で cwd 非依存)。curl で `/health`→200・プリフライト OPTIONS→204(`allow-origin:*`/`allow-headers:authorization`)・別オリジン(`Origin: :8081`)+Bearer の GET→200(実データ10,487B)。`npx expo start --web`→**Web Bundled 437 modules**・dev server `http://localhost:8081/`→**HTTP200**。後片付けでポート4000/8081 停止・両 closed・トークン残さず。
 - 変更ファイル: `docs/DEVELOPMENT.md`(新規)・`README.md`(新規)・`PROJECT_PLAN.md`/`docs/STATUS.md`(進捗反映)。**コードは不変**。
 
+### 2026-06-27 追記(weekly 期間タブ追加 + 三者レビュー + Web/iPhone 実機目視OK)
+将来オプションだった **weekly(週次)** を本実装。期間スイッチが **DAILY / WEEKLY / MONTHLY の3択**に。
+- **実装(app 4ファイル)**: `types.ts`(`UsageRow.week` 追加)/ `format.ts`(`fmtPeriodLabel` を週開始日 `"YYYY-MM-DD"`→`"M/D"` 対応)/ `UsageScreen.tsx`(`PeriodSel`・`PERIODS` に weekly / unit `weeks` / 列見出し `WEEK` / `keyExtractor` に `week`)/ `UsageChart.tsx`(period prop に weekly / `shortLabel` の週対応)。中継 `server` の `VALID_PERIODS` は既に weekly 対応済み(**変更不要**)。
+- **ccusage `weekly --json`**: 各行は `week`(週開始日 `"YYYY-MM-DD"`)+ daily/monthly と同形のフィールド(`totalCost`/`totalTokens`/`modelBreakdowns` 等)。活動の無い週は省かれる。
+- **三者レビュー(Codex gpt-5.5 read-only ＋ `vercel-react-best-practices` ＋ Claude)**: 重大0。反映=[Med]`UsageChart` の `dense=period==='daily'` にスクロール可否が連動し weekly が長期履歴(52週等)で最新バー見切れ → `scrollable=period!=='monthly'` を分離し **weekly もスクロール可**(`scrollToEnd` で最新側表示)/ [Low]`UsageScreen` の stale コメント修正。見送り=[Low]`shortLabel`/`fmtPeriodLabel` の日付整形重複(既存パターン・今回悪化なし)。Claude+vercel は perf 中立を確認。
+- **実機目視 OK(2026-06-27)**: **Web(`localhost:8081`)・iPhone(Expo Go・LAN `http://192.168.3.12:4000`)** で DAILY/WEEKLY/MONTHLY・週次バー(実データ6週)・`6 weeks` unit・`WEEK` 列・週ラベル `6/7` 等・モデル別積み上げ(縦棒/横バー/凡例の色一致)・**DAILY/MONTHLY デグレ無し**・3択でも実機幅でレイアウト崩れ無しを確認。`tsc --noEmit` 0。
+- 変更ファイル: `app/src/types.ts`・`app/src/format.ts`・`app/src/screens/UsageScreen.tsx`・`app/src/components/UsageChart.tsx`。
+
 ### 実在するもの(ディスク確認済み)
 - `server/` … 中継サーバ。`npm install` 済み・信頼性版 `index.js`(Bearer + timingSafeEqual / フェイルセーフ bind / 入力検証 / エラー HTTP 分離 / 60秒キャッシュ+上限+掃除 / in-flight 合流 / logger / LAN URL 表示 / CORS オプトイン)。Codex 第三者レビュー反映済み。**全検証 PASS**。
 - `app/` … **Expo(SDK54 / RN0.81 / React19.1)ビューア一式**。`types/theme/format/storage/api` + `screens/SettingsScreen` + `screens/UsageScreen` + `App.tsx`。設定画面(URL+トークン)→ `/api/usage` を react-query で取得し、合計+日次を表示。トークンは SecureStore(Web は AsyncStorage フォールバック)、pull-to-refresh・401/タイムアウト等のエラー表示つき。UI は「消費メーター/計器盤」(mono 数値・コスト相対バー・アンバー/シアン2軸)。`src/components/UsageChart.tsx` は Phase 2 用に tsconfig で除外中。
@@ -53,7 +61,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - ドキュメント … ルート `README.md`(概要・クイックスタート)/ `docs/DEVELOPMENT.md`(開発フロー・コマンド・ハマりどころ)/ `PROJECT_PLAN.md`(計画)/ 本 `STATUS.md`(現況)。
 
 ### まだ無いもの(=将来オプションのみ)
-- weekly / session / blocks タブ・累積コストの折れ線(グラフ第2弾)・複数PC集約
+- session / blocks タブ・累積コストの折れ線(グラフ第2弾)・複数PC集約(**weekly は 2026-06-27 に実装済み**)
 - Tailscale 外出先アクセス(クラウド保管ではなく自宅LANへの安全な通り道)
 
 ## Phase 1 検証結果(2026-06-21)
@@ -69,7 +77,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 ```
 
 ## 次にやること
-MVP(Phase 0-3)は一通り完了。次は **将来オプション**(`PROJECT_PLAN.md`「将来(オプション)」)から選ぶ: weekly/session/blocks タブ・累積コスト折れ線・Tailscale 外出先アクセス・複数PC集約。
+MVP(Phase 0-3)は一通り完了(+ weekly タブを追加実装済み)。次は **将来オプション**(`PROJECT_PLAN.md`「将来(オプション)」)から選ぶ: session/blocks タブ・累積コスト折れ線・Tailscale 外出先アクセス・複数PC集約。
 
 各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 

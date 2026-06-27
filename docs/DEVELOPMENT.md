@@ -12,7 +12,7 @@
      └ GET /api/usage で ccusage の JSON をそのまま返す(Bearer 認証)
             │  同一WiFi(例 192.168.3.12)
   [スマホ / ブラウザ] app/  Expo ビューア (React Native + TS)
-     └ fetch で中継を叩く → 合計 / 日次・月次 + モデル別積み上げ棒
+     └ fetch で中継を叩く → 合計 / 日次・週次・月次 + モデル別積み上げ棒
 ```
 
 - **クラウドは使わない**。PC が起動し中継サーバが動いている間だけ閲覧できる(納得済みの前提)。
@@ -71,7 +71,7 @@ npx expo start --web
 
 1. ブラウザで `http://localhost:8081` を開く(自動で開かなければ手動で)。
 2. 設定画面で **URL = `http://localhost:4000`**、**Token = `.env` の `API_TOKEN`** を入力して保存。
-3. 使用量タブで合計・日次/月次・モデル別積み上げ棒が表示される。
+3. 使用量タブで合計・日次/週次/月次・モデル別積み上げ棒が表示される。
 
 > CORS が効いているかは中継だけでも確認できる:
 > `curl.exe -s -D - -o NUL -H "Origin: http://localhost:8081" -H "Authorization: Bearer <TOKEN>" "http://localhost:4000/api/usage?source=claude&period=daily"`

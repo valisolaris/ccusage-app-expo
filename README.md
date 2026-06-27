@@ -19,7 +19,7 @@ LLM(Claude Code / Codex 等)のトークン使用量・コストを **スマホ�
             │  同一WiFi(例 192.168.3.12)
             │  ※将来: Tailscale で外出先から
   [スマホ / ブラウザ] app/  Expo ビューア (React Native + TS)
-     └ fetch で中継を叩く → 合計 / 日次・月次 + モデル別積み上げ棒
+     └ fetch で中継を叩く → 合計 / 日次・週次・月次 + モデル別積み上げ棒
 ```
 
 | | 技術 |
@@ -30,8 +30,8 @@ LLM(Claude Code / Codex 等)のトークン使用量・コストを **スマホ�
 ## できること
 
 - **source 切替**: claude / codex
-- **period 切替**: daily / monthly
-- 合計コスト・トークンと、日次/月次の一覧
+- **period 切替**: daily / weekly / monthly
+- 合計コスト・トークンと、日次/週次/月次の一覧
 - **モデル別の積み上げ棒グラフ + 凡例**(色は modelName で決定的に割当=順位が動いても色がブレない)
 - 行内のモデル別トークン・コスト相対バー(モデル色で色分け)
 - pull-to-refresh / 401・タイムアウト等のエラー表示

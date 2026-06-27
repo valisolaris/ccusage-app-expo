@@ -1,7 +1,7 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-27(**Phase 3(Web開発フロー + `docs/DEVELOPMENT.md`/ルート`README.md`)完了・実起動検証済 → MVP(Phase 0-3)一通り完了。残は将来オプション**)
+> 最終更新: 2026-06-27(**MVP(Phase 0-3)完了 + 将来オプションだった weekly 期間タブを追加実装(三者レビュー反映・Web/iPhone 実機目視OK)。残は将来オプション**)
 
 ## 0. 重要な前提(必ず最初に読む)
 - **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
@@ -131,3 +131,4 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-23: **Phase 2.5 画面修正(デザイン改善4点)完了**(Run 13-14)。モデル別積み上げ棒＋凡例(`buildModelColorMap` で `modelName` 決定的割当・opus-4-8 が常に amber・未帰属コスト中立補填)/ 行内モデル別トークン / Daily 日付60°回転ラベル / Cost 算出は ccusage 側(中継無加工)を回答。三者レビュー(High0/Med2/Low3)反映。`tsc` 0・Web目視(Playwright)エラー0。コミット `e856d77`(feat)/ `3ef1c0f`(docs)。**残=画面修正の実機(Android/iOS)目視**。
 - 2026-06-24: **横バーもモデル別色分け**(`UsageScreen` の行内コスト相対バーを `modelColorMap` セグメント積み上げに)＋**ヘッダ `SRC` 削除**(`Segmented` の caption 任意化・`PER` は将来拡張のため温存)。**Web / iPhone 実機目視 OK**(LAN `192.168.3.12:4000`)。`tsc` 0。次は Phase 3。
 - 2026-06-27: **Phase 3 完了**。Web 開発フロー(`ENABLE_CORS=true` + `expo start --web`、QR不要)を**実起動で再現確認**(中継 CORS: プリフライト204 / 別オリジン GET 200、Expo dev server bundle 437 modules / HTTP200・テストトークンで `.env` 不使用)。`docs/DEVELOPMENT.md`(全体像・起動2経路・コマンド表・ハマりどころ・検証作法・秘密ガード)とルート `README.md`(概要・アーキ図・できること・クイックスタート・セキュリティ)を新規作成。**MVP(Phase 0-3)一通り完了**。残は将来オプション(Tailscale 外出先 / weekly・session・blocks タブ / 累積コスト折れ線 / 複数PC集約)。
+- 2026-06-27: **weekly(週次)期間タブ追加**(将来オプションから前倒し実装)。期間スイッチを DAILY/WEEKLY/MONTHLY の3択に。app 4ファイル(`types.ts` の `UsageRow.week` / `format.ts` の `fmtPeriodLabel` 週対応 / `UsageScreen.tsx` の `PeriodSel`・`PERIODS`・unit・列見出し・`keyExtractor` / `UsageChart.tsx` の period prop・`shortLabel`)。中継 `VALID_PERIODS` は既に対応済みで変更不要。**三者レビュー**(Codex read-only＋`vercel-react-best-practices`＋Claude)重大0、反映=[Med]`UsageChart` の `dense` とスクロール可否を分離し weekly もスクロール可(長期履歴での見切れ防止)・[Low]stale コメント。**Web/iPhone 実機目視 OK**(週次バー6週・`6 weeks`・WEEK列・週ラベル `6/7`・積み上げ色一致・デグレ無し)。`tsc` 0。
