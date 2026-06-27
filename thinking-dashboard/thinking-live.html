@@ -747,6 +747,32 @@ const BLOCKS = [
     title:"結論: session/blocks タブ完了(実機OK・docs反映)",
     body:`仮説どおり <b>session=UsageRow 流用で安価 / blocks=正規化レイヤ新設</b>で吸収。<b>app 6ファイル</b>(<code>types</code>/<code>usage</code>新規/<code>format</code>/<code>UsageScreen</code>/<code>UsageChart</code>/<code>Segmented</code>)、<code>server</code> は不変。blocks は active 枠に <b>● LIVE＋着地予測/残り/燃焼</b>、session は識別ヒント。三者レビュー反映＋<b>実機で見つかった key 重複バグも修正・検証</b>。<b>Web/iPhone 実機OK</b>・<code>tsc</code> 0。docs(<code>STATUS</code>/<code>PLAN</code>/<code>README</code>)反映済み。残る将来オプション=累積コスト折れ線・Tailscale・複数PC集約。`,
   },
+  {divider:true, tag:"Run 18", q:"将来オプションから累積コスト折れ線(グラフ第2弾)を実装。棒グラフへの見せ方をトグル切替(BARS⇄CUMUL)に確定 → 計画承認 → UsageChart 単独で実装 → tsc/web/目視/三者レビュー/実機"},
+  {
+    n:98, model:"opus", phase:"decompose",
+    title:"分解: 累積線を『どこに・どう足すか』",
+    body:`累積コスト折れ線(グラフ第2弾)を分解。論点=(1) 既存棒グラフ(モデル別積み上げ <code>BarChart</code>)に対する<b>見せ方</b>=トグル切替/上下に並べる/2軸重ねの3案、(2) 累積の定義=<code>totalCost</code> を<b>時系列昇順で足し上げた単一線</b>(右肩上がり・終点=ヘッダ合計に一致)、(3) 変更範囲を <b><code>UsageChart</code> 単独</b>に閉じ込められるか(画面側は <code>series</code> を渡すだけ)、(4) 過去に棒グラフのグラデを廃止した経緯との整合。スケール差(累積線は個別棒より遥かに大)から<b>2軸重ねは狭い実機で読みづらい</b>と当たりを付ける。`,
+  },
+  {
+    n:99, model:"sonnet", phase:"hypothesis",
+    title:"仮説: トグル切替＋UsageChart 単独で最小変更",
+    body:`仮説＝見せ方は<b>トグル(BARS⇄CUMUL)</b>が最も軽量で<b>スケール問題が起きない</b>(1グラフ1軸)→ ユーザーも<b>トグルを選択</b>。実装は <b><code>UsageChart.tsx</code> 単独</b>に閉じる(画面は <code>series</code> 昇順を渡すだけ=<b>変更不要</b>)。ローカル state <code>mode</code> + <code>LineChart</code>(<code>react-native-gifted-charts</code> 既存・<code>expo-linear-gradient</code> 導入済で<b>新規依存なし</b>)。累積は <code>useMemo</code> で <code>totalCost</code> の running sum。グラデ廃止の経緯に合わせ<b>面塗りなしのプレーン線</b>。トグル意匠は既存 <code>Segmented</code>(アンバー下線)に合わせ、期間/source 切替時は <code>FlatList</code> リマウントで <code>bars</code> へ戻す。`,
+  },
+  {
+    n:100, model:"opus", phase:"evaluate",
+    title:"評価: 3案からトグル採用・変更を1ファイルに封じ込め",
+    body:`見せ方は<b>トグル / 上下に並べる / 2軸重ね</b>の3案を比較し <b>トグルを採用</b>(1グラフ1軸で<b>累積×個別棒のスケール衝突を回避</b>・狭い実機でも読める・実装が軽い)→ ユーザー確認で確定。実装は <code>UsageChart.tsx</code> に <code>mode</code> state＋<code>LineChart</code> を足すだけで完結し <b>画面/型/サーバは不変</b>(画面は <code>series</code> 昇順を渡すのみ)。罠=<code>LineChart</code> のラベル距離は <code>labelsDistanceFromXaxis</code> でなく <b><code>xAxisLabelsVerticalShift</code></b>(<code>BarChart</code> と prop 名が違い <code>tsc</code> が検出)。凡例はモデル別なので<b>累積では非表示</b>・タブ切替は <code>FlatList</code> リマウントで bars に戻す。`,
+  },
+  {
+    n:101, model:"opus", phase:"verify",
+    title:"検証: 5タブ目視＋三者レビュー(Med=NaN堅牢化を反映)",
+    body:`<code>tsc</code> <b>0</b> / web export <b>423 modules</b>。テストトークンで中継一時起動(PORT4090・<code>.env</code>不使用)＋<code>dist/</code>静的サーブ → Playwright で<b>5タブとも BARS⇄CUMUL を目視</b>: daily 単調線(終点=合計≈$966・Y軸$0→$1.1k・凡例消)/ weekly 6点ドット / monthly 2点 / session 17件 / blocks 45枠(<b>LIVE 温存</b>)、<b>コンソールエラー0</b>・既存デグレ無し。<b>三者レビュー</b>(Codex <code>gpt-5.5</code> read-only ＋ <code>vercel-react-best-practices</code> ＋ Claude)= <b>High0</b>、<b>Med1</b>=<code>acc += totalCost ?? 0</code> が NaN/Infinity を素通し→累積が全崩れの恐れ → <b><code>Number.isFinite</code> ガード</b>、<b>Low</b>=最大値を「最後の値」でなく走査中の最大に＋<code>cumul</code> を単一 memo に集約。見送り=<code>['bars','cumul']</code> の毎レンダ生成(N=2)。<b>反映後も再目視グリーン</b>。`,
+  },
+  {
+    n:102, model:"opus", phase:"conclude",
+    title:"結論: 累積折れ線(トグル)実装完了・Web/iPhone 実機OK",
+    body:`仮説どおり <b>トグル＋<code>UsageChart</code> 単独</b>で完結(<b>1ファイル</b>変更・画面/型/サーバ不変)。累積は <code>totalCost</code> の<b>有限数化＋単一 memo</b> で堅牢化。<b>Web 目視・三者レビュー反映・iPhone 実機目視まで完了</b>(ユーザー確認OK)。docs(<code>STATUS</code>/<code>PLAN</code>/<code>README</code>)反映し <b>feat(app)＋docs＋docs(thinking)</b> の3分割コミットへ。これで将来オプション3つのうち<b>累積折れ線が片付き</b>、残=Tailscale 外出先・複数PC集約。`,
+  },
   // CARDS_END
 ];
 
