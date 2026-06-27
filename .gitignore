@@ -58,3 +58,7 @@ Thumbs.db
 # スクショは screenshots/ に集約(検証用の使い捨て・追跡しない)
 .playwright-mcp/
 screenshots/
+
+# --- 思考ダッシュボード(開発中のローカル作業ログ・公開しない) ----
+# 開発過程の思考/クエリ要約が入るため公開リポからは除外。ローカルには残る。
+thinking-dashboard/

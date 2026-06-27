@@ -103,3 +103,7 @@ PC・スマホを同じ Tailnet に入れ、アプリの URL を PC の Tailscal
 - [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) — 外出先アクセス(Tailscale)の手順・セキュリティ
 - [PROJECT_PLAN.md](PROJECT_PLAN.md) — 仕様・アーキテクチャ・フェーズ計画
 - [docs/STATUS.md](docs/STATUS.md) — 現況
+
+## ライセンス
+
+[MIT](LICENSE) © valisolaris
