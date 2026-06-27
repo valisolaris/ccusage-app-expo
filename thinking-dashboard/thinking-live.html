@@ -673,6 +673,33 @@ const BLOCKS = [
     title:"結論: Med2＋Low2 反映で確定、残タスクを明示",
     body:`三者レビュー完了。<b>反映=Med2(色決定化・未帰属補填)＋Low2(パレット増量・名前フォールバック)</b>、<b>見送り=Low1(renderItem sort・理由付)</b>。変更は <code>theme.ts</code>/<code>UsageChart.tsx</code>/<code>UsageScreen.tsx</code> の3ファイルに収束。<b>残タスク</b>＝実機(Android/iOS)目視・コミット(ユーザー承認待ち)・任意で日付ラベルの完全縦化。偽完了防止として各段で <code>tsc</code>/Web目視/現物確認を実施済み。`,
   },
+
+  {divider:true, tag:"Run 15", q:"Phase 3(Web開発フロー整備 + docs/DEVELOPMENT.md / ルート README.md)に着手し、作業範囲・成果物・検証を固める"},
+  {
+    n:83, model:"opus", phase:"decompose",
+    title:"Phase 3 の成果物を3つに分解",
+    body:`PLAN §3 の Phase 3 は<b>コード変更ほぼ無しのドキュメント整備</b>フェーズ。成果物を分解: <b>(a) Web 開発フロー</b>＝<code>ENABLE_CORS=true</code> で中継を起動し <code>expo start --web</code> で QR 不要に確認する手順を確定・再現。<b>(b) <code>docs/DEVELOPMENT.md</code></b>＝開発の起動コマンド(server/app)・Web/実機の2経路・ハマりどころ(SDK54固定/FW ポート4000/Metro キャッシュ/baseUrl 使い分け)を集約。<b>(c) ルート <code>README.md</code></b>＝公開リポ向けの概要・アーキ図・クイックスタート・秘密ガードの注意。制約=<b>.env/local/samples には触れない</b>・<b>SDK は 54 固定</b>・現物確認後に報告。`,
+  },
+  {
+    n:84, model:"sonnet", phase:"hypothesis",
+    title:"既存知見の再構成が主、リスクは手順の未再現とリンク切れ",
+    body:`仮説＝新規実装は不要で、<b>PLAN §5(ハマりどころ)/ ルート CLAUDE.md(SDK54)/ server の README</b> に散在する知見をユーザー向けに再構成すればよい。主リスクは2つ: <b>①Web 確認手順が実機で再現するか未検証</b>(<code>ENABLE_CORS=true</code> + <code>expo start --web</code> の実起動で裏取りが要る)・<b>②README/DEVELOPMENT のリンク切れや古い数値</b>(SDK56 残骸・旧 IP 等)。検証は実際に Web 経路を一度通し、<code>tsc</code> は無関係(コード不変)なため<b>手順再現+リンク健全性</b>を完了条件にする。作業前にユーザーへ計画提示し承認を取る([[orchestration-prefs]] / 基本方針)。`,
+  },
+  {
+    n:85, model:"opus", phase:"evaluate",
+    title:"CORS はデフォルトで足り、文書は役割で2分割",
+    body:`Web フローの肝は<b>別オリジン(<code>:8081</code> dev server → <code>:4000</code> 中継)</b>の許可。<code>server</code> は既に <code>ENABLE_CORS=true</code> で <code>hono/cors</code> をオプトインしており、<b>デフォルト(<code>origin:*</code>)で十分</b>=新規コード不要と判断。検証は<b>テストトークンを env で渡し <code>node server/src/index.js</code> 直起動</b>(<code>--env-file</code> 無し=<b>.env を読まない</b>・<code>SERVER_ROOT</code> 自前解決で cwd 非依存)。文書は役割で分割: <b><code>docs/DEVELOPMENT.md</code></b>=開発者向け(起動2経路/コマンド/ハマりどころ/検証作法)、<b>ルート <code>README.md</code></b>=公開リポ閲覧者向け(概要/アーキ図/クイックスタート/秘密ガード)。日本語ベース(ユーザー選択)。`,
+  },
+  {
+    n:86, model:"haiku", phase:"verify",
+    title:"実起動でWebフロー再現(グリーン)",
+    body:`中継を <code>API_TOKEN=&lt;test&gt; ENABLE_CORS=true</code> で一時起動し curl 検証: <b><code>/health</code>→200</b>・<b>プリフライト OPTIONS→204</b>(<code>allow-headers: authorization</code>/<code>allow-methods</code>/<code>allow-origin: *</code>)・<b>別オリジン(<code>Origin: :8081</code>)+ Bearer の GET→200</b>(実データ 10,487B)。続けて <code>npx expo start --web</code> を起動=<b>Web Bundled 437 modules</b>・dev server <code>http://localhost:8081/</code>→<b>HTTP 200</b>。後片付けでポート 4000/8081 の node を停止→<b>両ポート closed</b>・テストトークン残さず。コード不変のため <code>tsc</code> は対象外。`,
+  },
+  {
+    n:87, model:"opus", phase:"conclude",
+    title:"結論: Phase 3 完了(3成果物・実起動検証済)",
+    body:`<b>Phase 3 完了</b>。成果物=<b>(a) Web 開発フロー</b>(<code>ENABLE_CORS=true</code> + <code>expo start --web</code>、QR 不要)を実起動で再現確認・<b>(b) <code>docs/DEVELOPMENT.md</code></b> 新規・<b>(c) ルート <code>README.md</code></b> 新規。制約厳守=<b>.env/local/samples に触れず</b>・<b>SDK 54 固定を明記</b>・検証は <code>.env</code> 不使用。残=<code>PROJECT_PLAN.md</code>/<code>STATUS.md</code> の Phase 3 反映と<b>コミット(ユーザー承認待ち)</b>。将来オプション=Tailscale 外出先・weekly/session/blocks・累積折れ線。`,
+  },
   // CARDS_END
 ];
 
