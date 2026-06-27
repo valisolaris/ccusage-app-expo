@@ -34,7 +34,7 @@ export function SettingsScreen({ initial, onSave }: Props) {
         inputMode="url"
       />
       <Text style={styles.hint}>
-        同一 WiFi 内で PC の中継サーバを指定。実機は LAN IP、Web は localhost。
+        PC の中継サーバを指定。Web は localhost、同一 WiFi の実機は LAN IP、外出先は Tailscale アドレス。
       </Text>
 
       <Text style={styles.label}>API TOKEN</Text>

@@ -132,7 +132,8 @@ npx expo start --lan
 ### `baseUrl` の使い分け
 
 - **Web(同一 PC)** = `http://localhost:4000`
-- **実機** = `http://<PCのIP>:4000`(起動ログの LAN URL。IP は環境で変動)
+- **実機(同一 WiFi)** = `http://<PCのIP>:4000`(起動ログの LAN URL。IP は環境で変動)
+- **外出先(別ネットワーク)** = `http://<PCのTailscale IP>:4000`(`100.x.x.x`。詳細は [REMOTE-ACCESS.md](REMOTE-ACCESS.md))
 
 ### グラフ依存(`react-native-gifted-charts`)
 
@@ -145,6 +146,9 @@ npx expo start --lan
 
 - パッケージ追加後に表示が崩れたら **`npx expo start -c`**(Metro キャッシュクリア)。
 - Web で取得できない → 中継を **`ENABLE_CORS=true`** で起動しているか(2-A 参照)。
+- 外出先から見たい → **Tailscale** で自宅 LAN へつなぐ([REMOTE-ACCESS.md](REMOTE-ACCESS.md))。
+  起動ログの `Tailscale :` 行の URL をアプリに入れる。FW はポート 4000 を `-Profile Any` で許可、
+  MagicDNS 名でも IP(`100.x.x.x`)でも可。
 
 ## 5. 検証の作法(偽完了の防止)
 

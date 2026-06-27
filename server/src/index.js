@@ -165,7 +165,15 @@ app.get('/api/usage', async (c) => {
   }
 });
 
-// 起動時に LAN URL を表示(スマホから叩くべきURLが一目で分かるように)。
+// Tailscale が既定で使う CGNAT 帯(100.64.0.0/10)の IPv4 か。外出先用URLを LAN と分けて案内するための表示判定。
+// 注: 同帯は本来 CGNAT 用で Tailscale 専用ではない(別VPN/ISP由来も該当し得る)が、起動ログの振り分け表示のみで実害はない。
+function isTailscaleIPv4(ip) {
+  const m = /^(\d+)\.(\d+)\./.exec(ip);
+  if (!m) return false;
+  return Number(m[1]) === 100 && Number(m[2]) >= 64 && Number(m[2]) <= 127;
+}
+
+// 起動時に案内する非internalな IPv4 を集める(スマホから叩くべきURLが一目で分かるように)。
 function lanAddresses() {
   const out = [];
   const nets = networkInterfaces();
@@ -185,8 +193,14 @@ serve({ fetch: app.fetch, port: PORT, hostname: HOSTNAME }, (info) => {
     console.log('NOTE: API_TOKEN 未設定 → 127.0.0.1(同一PCのみ)で待受。');
     console.log('      スマホから見るには .env に API_TOKEN を設定してください(0.0.0.0 で公開)。');
   } else {
-    for (const ip of lanAddresses()) {
-      console.log(`  LAN : http://${ip}:${info.port}  ← スマホからはこのURL`);
+    const addrs = lanAddresses();
+    const lan = addrs.filter((ip) => !isTailscaleIPv4(ip));
+    const tailscale = addrs.filter(isTailscaleIPv4);
+    for (const ip of lan) {
+      console.log(`  LAN       : http://${ip}:${info.port}  ← 同一WiFiのスマホから`);
+    }
+    for (const ip of tailscale) {
+      console.log(`  Tailscale : http://${ip}:${info.port}  ← 外出先(別ネットワーク)から`);
     }
   }
   if (ENABLE_CORS) console.log('  CORS: 有効(Web開発モード)');

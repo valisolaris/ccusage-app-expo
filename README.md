@@ -17,7 +17,7 @@ LLM(Claude Code / Codex 等)のトークン使用量・コストを **スマホ�
   server/  中継サーバ (Node + Hono, :4000)
      └ GET /api/usage で ccusage の JSON を返す(Bearer 認証)
             │  同一WiFi(例 192.168.3.12)
-            │  ※将来: Tailscale で外出先から
+            │  外出先からは Tailscale(VPN)で自宅LANへ → docs/REMOTE-ACCESS.md
   [スマホ / ブラウザ] app/  Expo ビューア (React Native + TS)
      └ fetch で中継を叩く → 合計 / 日次・週次・月次 + モデル別積み上げ棒
 ```
@@ -81,6 +81,13 @@ cd app; npx expo start --lan
 > **Expo は SDK 54 に固定**。実機は最新の Expo Go で動かすため、SDK を上げると
 > 「Project is incompatible」で実機拒否される。詳細は [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
+**外出先(別ネットワーク)から見る**
+
+[Tailscale](https://tailscale.com/)(WireGuard ベースの VPN)で自宅 LAN へ安全につなぐ。
+PC・スマホを同じ Tailnet に入れ、アプリの URL を PC の Tailscale アドレス(`http://100.x.x.x:4000`)に
+するだけ。クラウド保管ではなく、ルータのポート開放も不要。手順は
+**[docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md)**。
+
 詳しい手順・ハマりどころは **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** を参照。
 
 ## セキュリティ / 秘密の扱い
@@ -93,5 +100,6 @@ cd app; npx expo start --lan
 ## ドキュメント
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 開発フロー・コマンド・ハマりどころ
+- [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) — 外出先アクセス(Tailscale)の手順・セキュリティ
 - [PROJECT_PLAN.md](PROJECT_PLAN.md) — 仕様・アーキテクチャ・フェーズ計画
 - [docs/STATUS.md](docs/STATUS.md) — 現況
