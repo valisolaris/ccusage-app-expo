@@ -1,7 +1,7 @@
 # ccusage-app-expo — プロジェクト計画 / 進行管理
 
 > 生きたドキュメント。セッションをまたぐ進行管理に使う。状況が変わったら更新すること。
-> 最終更新: 2026-06-24(**Phase 2 + 画面修正(モデル別可視化/横バー色分け/ヘッダ整理)完了・Web/iPhone 実機目視OK → 次は Phase 3**)
+> 最終更新: 2026-06-27(**Phase 3(Web開発フロー + `docs/DEVELOPMENT.md`/ルート`README.md`)完了・実起動検証済 → MVP(Phase 0-3)一通り完了。残は将来オプション**)
 
 ## 0. 重要な前提(必ず最初に読む)
 - **実装はまだほぼ未着手**。現存する実体は「`server/` 基本版4ファイル(未 install)」「孤立した `app/src/components/UsageChart.tsx`」「秘密ガード(`.gitignore`/`.env.example`/`local/`/`samples/`)」だけ。
@@ -77,10 +77,10 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - [x] **ヘッダ小見出し整理**(2026-06-24): `Segmented` の `caption` 任意化で `SRC` 削除(CLAUDE/CODEX 左詰め)。**PER は将来メニュー追加時の並びを揃えるため温存**(ユーザー判断)。
 - [x] **実機目視 OK**(2026-06-24): **Web / iPhone(Expo Go・LAN `http://192.168.3.12:4000`)** で全切替・色分けを確認。`tsc` 0 / 任意の日付ラベル完全縦化のみ残
 
-### Phase 3: Web 開発フロー + ドキュメント
-- [ ] `ENABLE_CORS=true` での Web 確認手順を整備(QR不要の開発)
-- [ ] `docs/DEVELOPMENT.md`(開発フロー・コマンド・ハマりどころ)/ ルート `README.md`
-- ✓ 検証: `$env:ENABLE_CORS="true"; npm start` + `expo start --web` で取得可 / 手順の再現
+### Phase 3: Web 開発フロー + ドキュメント ✅ 完了(2026-06-27)
+- [x] `ENABLE_CORS=true` での Web 確認手順を整備(QR不要の開発)。`docs/DEVELOPMENT.md` §2-A に集約
+- [x] `docs/DEVELOPMENT.md`(開発フロー2経路・コマンド・ハマりどころ・検証作法・秘密ガード)新規 / ルート `README.md`(概要・アーキ図・クイックスタート・秘密ガード)新規
+- ✓ 検証(2026-06-27・実起動・テストトークン/`.env`不使用): 中継を `ENABLE_CORS=true` で起動し curl で **`/health`→200・プリフライト OPTIONS→204(`allow-origin:*`/`allow-headers:authorization`)・別オリジン(`Origin: :8081`)+Bearer の GET→200(実データ10,487B)**。`npx expo start --web` で **Web Bundled 437 modules・dev server `:8081`→HTTP200**。後片付けでポート4000/8081停止・トークン残さず。
 
 ### 将来(オプション)
 - Tailscale で外出先アクセス(クラウド保管ではなく自宅LANへの安全な通り道)
@@ -130,3 +130,4 @@ ccusage は「PCのホームの JSONL ログを読む CLI」なのでスマホ�
 - 2026-06-21: **実機対応で Expo SDK 56→54 へダウングレード**。Phase 1 の雛形が先行版 SDK56 を引き、ストア Expo Go(SDK54)が「Project is incompatible」で実機拒否したため。`expo ~54 / RN0.81.5 / React19.1.0`(`npx expo install --fix` で整合)・`tsc` 0・Android バンドル HTTP200。**Web / Android / iOS の3経路で実機目視 OK**。再発防止にルート `CLAUDE.md` を新設(SDK54固定を明記)。次は Phase 3。
 - 2026-06-23: **Phase 2.5 画面修正(デザイン改善4点)完了**(Run 13-14)。モデル別積み上げ棒＋凡例(`buildModelColorMap` で `modelName` 決定的割当・opus-4-8 が常に amber・未帰属コスト中立補填)/ 行内モデル別トークン / Daily 日付60°回転ラベル / Cost 算出は ccusage 側(中継無加工)を回答。三者レビュー(High0/Med2/Low3)反映。`tsc` 0・Web目視(Playwright)エラー0。コミット `e856d77`(feat)/ `3ef1c0f`(docs)。**残=画面修正の実機(Android/iOS)目視**。
 - 2026-06-24: **横バーもモデル別色分け**(`UsageScreen` の行内コスト相対バーを `modelColorMap` セグメント積み上げに)＋**ヘッダ `SRC` 削除**(`Segmented` の caption 任意化・`PER` は将来拡張のため温存)。**Web / iPhone 実機目視 OK**(LAN `192.168.3.12:4000`)。`tsc` 0。次は Phase 3。
+- 2026-06-27: **Phase 3 完了**。Web 開発フロー(`ENABLE_CORS=true` + `expo start --web`、QR不要)を**実起動で再現確認**(中継 CORS: プリフライト204 / 別オリジン GET 200、Expo dev server bundle 437 modules / HTTP200・テストトークンで `.env` 不使用)。`docs/DEVELOPMENT.md`(全体像・起動2経路・コマンド表・ハマりどころ・検証作法・秘密ガード)とルート `README.md`(概要・アーキ図・できること・クイックスタート・セキュリティ)を新規作成。**MVP(Phase 0-3)一通り完了**。残は将来オプション(Tailscale 外出先 / weekly・session・blocks タブ / 累積コスト折れ線 / 複数PC集約)。
