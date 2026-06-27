@@ -1,6 +1,6 @@
 # プロジェクト現況(STATUS)
 
-最終更新: 2026-06-27(**Tailscale 外出先アクセス対応=中継は元々 `0.0.0.0` 待受で通る前提を確認し、起動ログの LAN/Tailscale 分類(表示専用・bind 不変)＋`docs/REMOTE-ACCESS.md` 新規。二者レビュー反映・`tsc` 0。実地接続検証はユーザー Tailscale 導入後。残る将来オプション=複数PC集約のみ**)
+最終更新: 2026-06-27(**Tailscale 外出先アクセス対応=中継は元々 `0.0.0.0` 待受で通る前提を確認し、起動ログの LAN/Tailscale 分類(表示専用・bind 不変)＋`docs/REMOTE-ACCESS.md` 新規。二者レビュー反映・`tsc` 0。**実地の外出先接続検証も成功(ユーザー実機・2026-06-27)=Tailscale 完了**。残る将来オプション=複数PC集約のみ**)
 
 > 詳細・計画は [../PROJECT_PLAN.md](../PROJECT_PLAN.md) を参照。
 > 履歴メモ: かつての「MVP完成」記述はツール出力破損による誤報告だった。以後は各ステップを現物確認してから記録している。
@@ -80,7 +80,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 - **コード(表示専用の小改修)**: `server/src/index.js` に `isTailscaleIPv4`(`100.64.0.0/10`)を追加し、起動ログを **LAN / Tailscale に分類表示**(外出先用URLが一目で分かる)。**bind は `0.0.0.0` のまま=挙動/認証は不変**。`SettingsScreen.tsx` の hint を1行(外出先=Tailscale)、`.env.example` にコメント1行。
 - **docs(主作業)**: `docs/REMOTE-ACCESS.md`(新規=Tailscale とは/PC・スマホ導入/baseUrl 設定/Windows FW/セキュリティ/検証/トラブル)＋ `DEVELOPMENT.md`(baseUrl 節+ハマりどころ)・`README.md`(図の「将来」を実機能化+索引)・`.env.example` 追記。
 - **二者レビュー**(Codex `gpt-5.5` read-only xhigh ＋ Claude。RN は hint コピー変更のみで `vercel-react-best-practices` は対象外): **High0**。反映=[Med]「直接つながる/クラウドに預けない」が過大 → P2P 不可時は**暗号化リレー(DERP)経由**・「**使用量データをクラウド保管しない**」に正確化、[Med]「Tailnet のデバイスだけ到達」は言い切れない → `0.0.0.0` 待受で **LAN からも到達し得る・Bearer が最終防衛線**と明記＋FW を `100.64.0.0/10` に絞る別案、[Low]`isTailscaleIPv4` は判定正しいが **CGNAT 帯は Tailscale 専用でない**旨コメント弱め、[Low]MagicDNS 例を短縮/完全修飾で明確化。`isTailscaleIPv4` の正しさ・bind 不変は Codex も確認。
-- **検証**: テストトークンで中継一時起動(PORT4090・`.env`不使用)→ 起動ログは **LAN 行のみ・`Tailscale :` 行なし**(Tailscale 未導入=従来どおり=**デグレ無し**)・`/health` 200。`tsc --noEmit` 0。**実地の外出先接続検証(モバイル回線)はユーザーの Tailscale 導入後**。
+- **検証**: テストトークンで中継一時起動(PORT4090・`.env`不使用)→ 起動ログは **LAN 行のみ・`Tailscale :` 行なし**(Tailscale 未導入=従来どおり=**デグレ無し**)・`/health` 200。`tsc --noEmit` 0。**実地の外出先接続検証(モバイル回線でアプリ→中継)も成功**(ユーザー実機・2026-06-27)。
 - 変更ファイル: `server/src/index.js`・`app/src/screens/SettingsScreen.tsx`・`server/.env.example`・`docs/REMOTE-ACCESS.md`(新規)・`docs/DEVELOPMENT.md`・`README.md`。
 
 ### 実在するもの(ディスク確認済み)
@@ -91,7 +91,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 
 ### まだ無いもの(=将来オプションのみ)
 - 複数PC集約(**weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスは 2026-06-27 に実装済み**)
-- Tailscale の **実地の外出先接続検証**(モバイル回線でアプリ→中継)は **ユーザーの Tailscale 導入後**(コード/手順は整備済み)
+- (済)Tailscale の **実地の外出先接続検証**(モバイル回線でアプリ→中継)も **成功**(ユーザー実機・2026-06-27)
 
 ## Phase 1 検証結果(2026-06-21)
 - `npx tsc --noEmit` エラー0(レビュー指摘の修正後も0)
@@ -106,7 +106,7 @@ PLAN §3 の Phase 3(コード変更ほぼ無しのドキュメント整備)を�
 ```
 
 ## 次にやること
-MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスを追加実装済み)。残る **将来オプション**は **複数PC集約** のみ(`PROJECT_PLAN.md`「将来(オプション)」)。Tailscale は実地の外出先接続検証がユーザーの導入後に残る。
+MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コスト折れ線・Tailscale 外出先アクセスを追加実装済み)。残る **将来オプション**は **複数PC集約** のみ(`PROJECT_PLAN.md`「将来(オプション)」)。Tailscale は実地の外出先接続検証も成功し **完了**。
 
 各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 
