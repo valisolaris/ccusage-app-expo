@@ -721,6 +721,32 @@ const BLOCKS = [
     title:"結論: weekly タブ実装完了(実機OK・docs反映)",
     body:`仮説どおり <b>weekly は UI のみの最小変更</b>(中継・型は既存対応で <code>server</code> は不変)。<b>app 4ファイル</b> + 三者レビュー反映(スクロール分離)で完了。<b>Web/iPhone 実機OK</b>・<code>tsc</code> 0。docs(<code>STATUS</code>/<code>PLAN</code>/<code>README</code>/<code>DEVELOPMENT</code>)へ反映。コミットへ(feat(app)＋docs＋docs(thinking) の3分割)。残る将来オプション=session/blocks タブ・累積折れ線・Tailscale・複数PC集約。`,
   },
+  {divider:true, tag:"Run 17", q:"将来オプションから session / blocks タブを実装。実データで両者の構造差を確認し正規化レイヤを新設 → 三者レビュー → 実機で発覚した key 重複バグまで修正する"},
+  {
+    n:93, model:"opus", phase:"decompose",
+    title:"分解: 5タブ化と『session/blocks は別物』の見極め",
+    body:`期間を <b>DAILY/WEEKLY/MONTHLY/SESSION/BLOCKS の5択</b>へ拡張する作業を分解。論点=(1) 実データの形(<code>ccusage session/blocks --json</code>)を<b>先に確認</b>、(2) <code>session</code> は <code>UsageRow</code> 流用可か / <code>blocks</code> は別構造か、(3) 5タブが実機幅に収まるレイアウト、(4) <code>blocks</code> の active 枠に live 情報(燃焼/予測)を出すか(ユーザー判断)。weekly の「UI のみ最小変更」が再現するかは<b>構造差に依存</b>すると当たりを付ける。`,
+  },
+  {
+    n:94, model:"sonnet", phase:"hypothesis",
+    title:"仮説: session は安価・blocks は正規化レイヤが要る",
+    body:`仮説＝<b>session は <code>UsageRow</code> とほぼ同形</b>(<code>totalCost</code>/トークン/<code>modelBreakdowns</code> あり、キーが <code>sessionId</code>/<code>lastActivity</code>)で安価。一方 <b>blocks は別物</b>=<code>costUSD</code>(≠<code>totalCost</code>)・<code>tokenCounts</code>(キー名違い)・<code>models</code>(≠<code>modelsUsed</code>)・<b><code>modelBreakdowns</code>/<code>totals</code> 無し</b>・<code>isGap</code>/<code>isActive</code> → <b>画面/グラフを期間非依存に保つため正規化レイヤ(<code>usage.ts</code>)を新設</b>すべき。中継 <code>VALID_PERIODS</code> は5期間とも既対応で<b>server 変更不要</b>と読む。`,
+  },
+  {
+    n:95, model:"opus", phase:"evaluate",
+    title:"評価: 実データで裏取り・正規化と5タブ配置を確定",
+    body:`実データ確認: <b>session</b>=17件・<code>UsageRow</code> 同形(ただし <code>projectPath</code> は <code>"Unknown Project"</code> で当てにならず<b>ラベルは <code>lastActivity</code></b>)。<b>blocks</b>=68枠中<b>非gap 45・active 1</b>、active のみ <code>burnRate</code>/<code>projection</code> 非null。決定: <code>selectSeries</code>(blocks を gap 除外＋<code>UsageRow</code> 化)/ <code>selectTotals</code>(blocks のみ自前集計)を <code>usage.ts</code> に。5タブは <code>Segmented</code> に <b><code>spread</code>(均等割付)</b>を足し source と段分けで実機幅対応。active 枠の live 情報は<b>ユーザーが「出す」を選択</b>。`,
+  },
+  {
+    n:96, model:"opus", phase:"verify",
+    title:"検証: 三者レビュー + 実機で発覚した key 重複バグ",
+    body:`<code>tsc</code> <b>0</b> / web 431 modules。<b>三者レビュー</b>(Codex <code>gpt-5.5</code> read-only ＋ <code>vercel-react-best-practices</code> ＋ Claude)= <b>High0</b>、<b>Med1</b>=session が <code>M/D</code> だけで判別不可＋<code>lastActivity</code> が ISO 日時だと <code>6/NaN</code> → <code>parseInt</code> 堅牢化＋<b>識別ヒント</b>(<code>sessionHint</code>)、<b>Low</b>=<code>totals</code> メモ化＋二重正規化回避。<b>実機(Expo Go=dev)で発覚</b>: 同一 <code>sessionId:"subagents"</code> 複数(OMC subagent)で <b>FlatList key 重複</b>の React 警告 → <code>keyExtractor</code>/行内 map を位置 index で一意化。<b>production export では再現せず</b>、dev Web＋再現スタブ(重複 sessionId)で<b>警告消滅を確認</b>。`,
+  },
+  {
+    n:97, model:"opus", phase:"conclude",
+    title:"結論: session/blocks タブ完了(実機OK・docs反映)",
+    body:`仮説どおり <b>session=UsageRow 流用で安価 / blocks=正規化レイヤ新設</b>で吸収。<b>app 6ファイル</b>(<code>types</code>/<code>usage</code>新規/<code>format</code>/<code>UsageScreen</code>/<code>UsageChart</code>/<code>Segmented</code>)、<code>server</code> は不変。blocks は active 枠に <b>● LIVE＋着地予測/残り/燃焼</b>、session は識別ヒント。三者レビュー反映＋<b>実機で見つかった key 重複バグも修正・検証</b>。<b>Web/iPhone 実機OK</b>・<code>tsc</code> 0。docs(<code>STATUS</code>/<code>PLAN</code>/<code>README</code>)反映済み。残る将来オプション=累積コスト折れ線・Tailscale・複数PC集約。`,
+  },
   // CARDS_END
 ];
 
