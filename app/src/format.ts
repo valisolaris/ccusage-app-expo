@@ -26,11 +26,15 @@ export function fmtTokens(n: number): string {
   return String(Math.round(v));
 }
 
-// "2026-05-09" -> "5/9" / "2026-05" -> "2026/5"
-export function fmtPeriodLabel(row: { date?: string; month?: string }): string {
+// "2026-05-09" -> "5/9" / week "2026-06-07" -> "6/7" / "2026-05" -> "2026/5"
+export function fmtPeriodLabel(row: { date?: string; week?: string; month?: string }): string {
   if (row.date) {
     const p = row.date.split('-');
     return p.length === 3 ? `${Number(p[1])}/${Number(p[2])}` : row.date;
+  }
+  if (row.week) {
+    const p = row.week.split('-');
+    return p.length === 3 ? `${Number(p[1])}/${Number(p[2])}` : row.week;
   }
   if (row.month) {
     const p = row.month.split('-');

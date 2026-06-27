@@ -14,9 +14,11 @@ export interface ModelBreakdown {
 }
 
 // daily / weekly / monthly 共通の集計行。
-// daily は date("YYYY-MM-DD")、monthly は month("YYYY-MM")を持つ(UsageChart.tsx が両対応)。
+// daily は date("YYYY-MM-DD")、weekly は week(週開始日 "YYYY-MM-DD")、
+// monthly は month("YYYY-MM")を持つ(UsageChart.tsx / fmtPeriodLabel が三者対応)。
 export interface UsageRow {
   date?: string;
+  week?: string;
   month?: string;
   inputTokens: number;
   outputTokens: number;

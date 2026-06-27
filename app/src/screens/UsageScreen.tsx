@@ -23,7 +23,7 @@ interface Props {
 }
 
 type SourceSel = 'claude' | 'codex';
-type PeriodSel = 'daily' | 'monthly';
+type PeriodSel = 'daily' | 'weekly' | 'monthly';
 
 const SOURCES: { value: SourceSel; label: string }[] = [
   { value: 'claude', label: 'CLAUDE' },
@@ -31,6 +31,7 @@ const SOURCES: { value: SourceSel; label: string }[] = [
 ];
 const PERIODS: { value: PeriodSel; label: string }[] = [
   { value: 'daily', label: 'DAILY' },
+  { value: 'weekly', label: 'WEEKLY' },
   { value: 'monthly', label: 'MONTHLY' },
 ];
 
@@ -52,7 +53,7 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
     enabled,
   });
 
-  // 期間で配列キーが変わる(daily/monthly)。グラフは昇順、リストは新しい順。
+  // 期間で配列キーが変わる(daily/weekly/monthly)。グラフは昇順、リストは新しい順。
   const series = useMemo<UsageRow[]>(() => q.data?.data[period] ?? [], [q.data, period]);
   const rows = useMemo<UsageRow[]>(() => [...series].reverse(), [series]);
   // 行内コストバーの基準(期間内の最大コスト)。
@@ -82,7 +83,7 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
   }
 
   const totals = q.data?.data.totals;
-  const unit = period === 'monthly' ? 'months' : 'days';
+  const unit = period === 'monthly' ? 'months' : period === 'weekly' ? 'weeks' : 'days';
 
   return (
     <View style={styles.screen}>
@@ -116,7 +117,7 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
           key={`${source}:${period}`}
           style={styles.screen}
           data={rows}
-          keyExtractor={(r, i) => r.date ?? r.month ?? String(i)}
+          keyExtractor={(r, i) => r.date ?? r.week ?? r.month ?? String(i)}
           refreshControl={
             <RefreshControl
               refreshing={q.isRefetching}
@@ -148,7 +149,9 @@ export function UsageScreen({ settings, onGoSettings }: Props) {
               ) : null}
               <UsageChart rows={series} period={period} colorMap={modelColorMap} />
               <View style={styles.listHeadRow}>
-                <Text style={styles.colHead}>{period === 'monthly' ? 'MONTH' : 'DATE'}</Text>
+                <Text style={styles.colHead}>
+                  {period === 'monthly' ? 'MONTH' : period === 'weekly' ? 'WEEK' : 'DATE'}
+                </Text>
                 <Text style={styles.colHead}>COST</Text>
               </View>
             </View>

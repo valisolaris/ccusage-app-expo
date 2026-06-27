@@ -7,7 +7,7 @@ import type { Period, UsageRow } from '../types';
 
 interface Props {
   rows: UsageRow[]; // 時系列昇順(古い→新しい)。最新が右に来る
-  period: Extract<Period, 'daily' | 'monthly'>;
+  period: Extract<Period, 'daily' | 'weekly' | 'monthly'>;
   colorMap: Map<string, string>; // modelName → 色(UsageScreen で生成・凡例/行内ドットと共有)
 }
 
@@ -20,8 +20,9 @@ function shortLabel(row: UsageRow, period: Props['period']): string {
     const m = (row.month ?? '').split('-')[1];
     return m ? `${Number(m)}月` : (row.month ?? '');
   }
-  const parts = (row.date ?? '').split('-');
-  return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : (row.date ?? '');
+  const src = period === 'weekly' ? (row.week ?? '') : (row.date ?? '');
+  const parts = src.split('-');
+  return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : src;
 }
 
 // rows は呼び出し側で useMemo 済み(安定参照)。クエリ状態(isRefetching/cached)の
@@ -59,6 +60,8 @@ function UsageChartBase({ rows, period, colorMap }: Props) {
 
   // 日次は本数が多い。日付を縦表示にして棒を横へ広げ、横スクロールで全日読めるようにする。
   const dense = period === 'daily';
+  // 週次も履歴が伸びると本数が増えるため、月次以外はスクロール許可(scrollToEnd で最新側を表示)。
+  const scrollable = period !== 'monthly';
   const legend = [...colorMap.entries()];
 
   return (
@@ -85,7 +88,7 @@ function UsageChartBase({ rows, period, colorMap }: Props) {
         dashWidth={3}
         dashGap={4}
         scrollToEnd
-        disableScroll={!dense}
+        disableScroll={!scrollable}
       />
       {legend.length > 0 ? (
         <View style={styles.legend}>
