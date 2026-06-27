@@ -799,6 +799,32 @@ const BLOCKS = [
     title:"結論: Tailscale 外出先アクセス対応 完了(コード小+docs)・実地はユーザー導入後",
     body:`中継は元々 <code>API_TOKEN</code> 設定時 <code>0.0.0.0</code> 待受=<b>Tailscale でそのまま通る</b>前提を確認し、コード変更は<b>起動ログの LAN/Tailscale 分類(表示専用・bind 不変)</b>と <code>SettingsScreen</code> hint 1行に留め、主作業を <b><code>docs/REMOTE-ACCESS.md</code> 新規</b>＋<code>DEVELOPMENT</code>/<code>README</code>/<code>.env.example</code> 追記に。二者レビューで<b>セキュリティ説明の過大表現を正確化</b>(誠実さ重視=過大な安全保証を出さない)。<code>tsc</code> 0・起動ログ デグレ無し。残=<b>実地の外出先接続検証</b>(ユーザーの Tailscale 導入後)。これで将来オプション残は<b>複数PC集約のみ</b>。<code>feat(server)＋docs</code> / <code>docs(STATUS/PLAN)</code> / <code>docs(thinking)</code> の3コミットへ。`,
   },
+  {divider:true, tag:"Run 20", q:"ここで一区切り判断 → だが『CODEX タブが赤エラーのままなのはどうするの?』を提起。原因究明=中継が呼ぶ codex サブコマンドが古い ccusage に無い。@ccusage/codex は deprecated で ccusage@20 本体へ統合 → ccusage を 20 に上げ codex(daily/monthly/session)を正規化して本対応する方針に確定"},
+  {
+    n:108, model:"opus", phase:"decompose",
+    title:"分解: 残るは複数PC集約のみ→一区切り希望。ただし CODEX 赤エラーが気になる",
+    body:`MVP(Phase 0-3)＋将来オプション(weekly/session/blocks タブ・累積折れ線・Tailscale)は実装・実機目視まで完了。残る将来オプションは<b>複数PC集約のみ</b>で、ユーザー判断は<b>ここで一区切り</b>。ただし併せて<b>「CODEX タブが赤エラーのままだがこれからどうするの?」</b>を提起=一区切り前に片付けるべき磨き込み。エラーの切り分け軸=(a) Codex 未使用でログが無い のか / (b) 中継の呼び出しが誤り のか / (c) ccusage 側の機能差 か。STATUS の旧記述「<code>ccusage codex</code> が 500=ログ未保有」を鵜呑みにせず<b>生エラーを直接確認</b>する。`,
+  },
+  {
+    n:109, model:"sonnet", phase:"hypothesis",
+    title:"仮説: 『ログ未保有』ではなく codex サブコマンド自体が無い",
+    body:`中継は <code>source=codex</code> で <code>ccusage codex daily --json</code> を実行。直接叩くと <b><code>Error: Command not found: codex</code></b>=<b>ログの有無ではなく ccusage 本体に codex サブコマンドが無い</b>。インストール済みは <b>15.10.0</b>(<code>--help</code> の COMMANDS に codex 無し=daily/monthly/weekly/session/blocks/mcp/statusline のみ)。codex 集計は別パッケージでは? → <code>@ccusage/codex</code> は npm に実在(bin <code>ccusage-codex</code>)。当初仮説=「<code>@ccusage/codex</code> を中継に入れ source=codex で別CLIを呼ぶ」。`,
+  },
+  {
+    n:110, model:"opus", phase:"evaluate",
+    title:"評価: @ccusage/codex は deprecated→ccusage@20 本体統合・形は別構造",
+    body:`<code>@ccusage/codex@19</code> を叩くと <b>deprecated(『Deprecated in favor of npx ccusage — use ccusage@20』)</b>=codex は<b>ccusage 20 系の本体に統合</b>済み。最新は <b>20.0.14</b>。20.x には <code>claude</code>/<code>codex</code>/<code>opencode</code>… の<b>ソース別サブコマンド</b>がある(<code>ccusage codex daily</code>)。<b>重要な罠</b>=20.x の<b>無印 <code>daily</code> は全CLI横断</b>に変わり、現中継の claude 呼び出し(無印 <code>ccusage daily</code>)は<b>混在化=デグレ</b>。→ 常に <code>[source, period]</code>(<code>ccusage claude daily</code> / <code>ccusage codex daily</code>)に統一する。codex の制約=<b>daily/monthly/session のみ</b>(weekly/blocks は非対応エラー)、<b>JSON が別構造</b>(<code>costUSD</code>/<code>models</code>オブジェクト・<b>per-model cost 無し</b>)→ <code>usage.ts</code> 正規化拡張＋period 出し分けが要る。`,
+  },
+  {
+    n:111, model:"opus", phase:"verify",
+    title:"検証(調査): codex 実データ在・形状確定・claude サブコマンドは同形",
+    body:`<code>npx ccusage@20 codex daily --json</code>=<b>実データ在</b>(2026-05-22 <code>gpt-5.5</code> <code>costUSD $2.79</code> 等)=ユーザーは Codex を実使用→本対応に価値。形=行 <code>costUSD</code>＋<code>models{名:{トークン…}}</code>(<b><code>"cost"</code> 出現 0=モデル別コスト無し</b>・<code>reasoningOutputTokens</code> 有)。session は <code>sessionId</code>/<code>lastActivity</code>/<code>directory</code> 在。<b>weekly/blocks は非対応メッセージ</b>(叩くと中継は 500)。<code>ccusage claude daily --json</code> は 15.x 無印 daily と<b>同形</b>(<code>totalCost</code>/<code>modelBreakdowns</code>/<code>modelsUsed</code>)=claude デグレ回避可能。→ 方針確定: <b>(1) 中継 ccusage を 20 に上げ常に <code>[source,period]</code> 化 (2) <code>usage.ts</code> に codex 正規化(costUSD→totalCost・models→modelsUsed・modelBreakdowns 空=単色) (3) codex 選択時 weekly/blocks を隠す</b>。再計算しない方針に沿い codex は<b>単色フォールバック</b>(per-model cost 無いため按分しない)。これから実装→検証(tsc/web/実機)→三者レビュー。`,
+  },
+  {
+    n:112, model:"opus", phase:"conclude",
+    title:"結論: CODEX 本対応 完了(ccusage@20 移行)・三者レビュー High0・実機はユーザー",
+    body:`真因は「ccusage 本体に codex サブコマンドが無い」(<code>@ccusage/codex</code> は deprecated→<b>ccusage@20 本体へ統合</b>。STATUS 旧記述「codex=ログ未保有で500」は誤判断と是正)。中継 <code>ccusage</code> を <b>15.10→20.0.14</b> に上げ、<code>runUsage</code> を<b>常に <code>[source,period]</code></b>(<code>ccusage claude/codex &lt;period&gt;</code>)に統一=20.x の<b>無印 daily 全CLI横断デグレを回避</b>＋<b>codex は daily/monthly/session のみ</b>を 400 ガード。app は <code>usage.ts</code> に <code>codexToRow</code>(<code>costUSD→totalCost</code>・<code>models→modelsUsed</code>・<b>modelBreakdowns 空=単色</b>)を足し <code>selectSeries/selectTotals</code> に source、<code>UsageScreen</code> で codex 時に period 3択＋非対応 period を daily フォールバック(<b>effect でなくイベント処理</b>)。codex は per-model コスト無し→<b>按分せず単色</b>(再計算しない方針)。<b>検証</b>=<code>tsc</code> 0 / web 431 modules / 中継で claude・codex 全エンドポイント期待通り(<b>codex weekly/blocks=400・claude blocks=200=デグレ無</b>)/ Playwright で <b>claude 5タブ(モデル色分け維持)・codex 3タブ(単色 $207.94/21日)・codex session 107件(sessionHint・key重複警告無し)・コンソールエラー0</b>。<b>三者レビュー</b>(Codex gpt-5.5 read-only xhigh＋vercel＋Claude)=<b>High0</b>。反映=[Med]<code>server/README</code> に codex の period 制約明記・[Low]<code>UsageData</code> に「codex 時は RawCodexRow が入る/usage.ts 経由で読む」注記。見送り=[Low]since/until は <b>20.x も YYYYMMDD</b>(中継正しい=Codex の推測外れ)・[Low]型キャストは usage.ts に隔離済・[Low]<code>periodOptions/changeSource</code> 毎レンダは <code>Segmented</code> 非memo で安定化無意味。残=<b>実機目視(ユーザー)</b>。これでユーザー指摘の CODEX エラーは解消、将来オプション残は<b>複数PC集約のみ</b>。<code>feat(server+app)＋docs</code> / <code>docs(thinking)</code> の分割コミットへ。`,
+  },
   // CARDS_END
 ];
 
