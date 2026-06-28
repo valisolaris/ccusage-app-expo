@@ -119,4 +119,4 @@ MVP(Phase 0-3)は一通り完了(+ weekly / session / blocks タブ・累積コ�
 各ステップ後に `ls`/`git status`/`grep` で現物確認(偽完了の再発防止)。コードレビューは Codex＋`vercel-react-best-practices`＋Claude の三者(§4 標準)。
 
 ## 環境メモ
-Windows 11 / Node v24.15.0 / npm 11.12.1。PCの LAN IP は **`192.168.3.12`**(起動時ログの LAN URL を使う)。git は master のみ・remote 無し。`thinking-dashboard/` はローカル作業ログのため**公開準備時に追跡解除**(`.gitignore` 記載・ローカルには残る)。
+Windows 11 / Node v24.15.0 / npm 11.12.1。PCの LAN IP は **`192.168.3.12`**(起動時ログの LAN URL を使う)。git の既定ブランチは **main**、remote=**origin**(GitHub public 公開済み: https://github.com/valisolaris/ccusage-app-expo )。`thinking-dashboard/` はローカル作業ログのため**公開準備時に追跡解除**(`.gitignore` 記載・ローカルには残る)。
